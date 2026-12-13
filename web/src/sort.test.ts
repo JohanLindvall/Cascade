@@ -98,9 +98,34 @@ test('a column opens in its natural direction; only known keys pass the guard', 
   assert.equal(defaultSortDir('label'), 'asc');
   assert.equal(defaultSortDir('size'), 'desc');
   assert.equal(defaultSortDir('addedAt'), 'desc');
+  assert.equal(defaultSortDir('seeds'), 'desc');
+  assert.equal(defaultSortDir('priority'), 'desc');
   for (const key of SORT_KEYS) assert.ok(isSortKey(key), key);
   assert.ok(!isSortKey('hash'));
   assert.ok(!isSortKey(undefined));
+});
+
+test('seeds order by the seeds a torrent is connected to, priority by its priority', () => {
+  const list = [
+    torrent({ name: 'few', peersComplete: 2, priority: 1 }),
+    torrent({ name: 'many', peersComplete: 30, priority: 3 }),
+    torrent({ name: 'none', peersComplete: 0, priority: 0 }),
+  ];
+  assert.deepEqual(sortTorrents(list, { key: 'seeds', dir: 'desc' }).map((t) => t.name), ['many', 'few', 'none']);
+  assert.deepEqual(sortTorrents(list, { key: 'seeds', dir: 'asc' }).map((t) => t.name), ['none', 'few', 'many']);
+  assert.deepEqual(sortTorrents(list, { key: 'priority', dir: 'desc' }).map((t) => t.name), ['many', 'few', 'none']);
+  assert.deepEqual(sortTorrents(list, { key: 'priority', dir: 'asc' }).map((t) => t.name), ['none', 'few', 'many']);
+});
+
+test('ties on seeds and priority fall back to name, then hash', () => {
+  const list = [torrent({ name: 'b' }), torrent({ name: 'a' }), torrent({ name: 'a' })];
+  for (const key of ['seeds', 'priority'] as const) {
+    for (const dir of ['asc', 'desc'] as const) {
+      const sorted = sortTorrents(list, { key, dir });
+      assert.deepEqual(sorted.map((t) => t.name), ['a', 'a', 'b'], `${key} ${dir}`);
+      assert.ok(sorted[0].hash < sorted[1].hash);
+    }
+  }
 });
 
 test('names sort naturally: episode 2 before episode 10', () => {

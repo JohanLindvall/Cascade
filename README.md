@@ -519,7 +519,14 @@ failed reads. Search combines with the sidebar's filters.
 | `Esc` | Close the current menu, dialog or drawer, then clear the selection |
 
 Column headers sort from the keyboard, detail tabs follow the arrow keys, and the detail pane's
-resize handle takes `↑`/`↓`. Removing asks first, in a dialog that lists what is about to go;
+resize handle takes `↑`/`↓`. Each column has a resize handle on its right edge: drag it to make the column wider and the next
+one narrower, or focus it and press `←`/`→` to move it (`Shift` for larger steps). Double-click, or
+`Enter`, fits the column to its content; on Name, that makes room for the longest name and its
+labels. `Delete`, or `Shift`+double-click, restores the default width. Right-click a header for a
+menu to sort by it, auto-size it, move it and hide or show columns (Seeds and Priority are hidden
+until shown). Once you change which columns show, they all stay, and the table scrolls sideways
+when the window is too narrow for them; *Reset columns* brings back the automatic behaviour.
+Widths, order and the shown columns are kept in the browser. Removing asks first, in a dialog that lists what is about to go;
 setting a label or a directory lists the torrents it applies to and offers existing labels.
 
 On a phone, a card opens its details; its checkbox selects it for bulk actions without opening

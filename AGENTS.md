@@ -62,7 +62,14 @@ web/src/                  React UI. App.tsx composes it from app/ (Toolbar.tsx,
                           and components/: modal.tsx, form.tsx, menu.tsx, toast.tsx and
                           focus.ts are the shared primitives, ui.tsx the small
                           presentational pieces, detail/ the detail pane's tabs, clock.ts
-                          the one-second clock. useStateStream.ts wires
+                          the one-second clock. columnWidths.ts (pure: the width bounds,
+                          repair and keyboard steps), columnLayout.ts (pure: the order,
+                          which columns show, moving and toggling), columnWidthStore.ts (the
+                          `cascade.columns` localStorage copy) and app/useColumnLayout.ts
+                          hold the torrent table's columns; components/columns.tsx defines
+                          each column once (the cells and the header are drawn from it) and
+                          components/ColumnMenu.tsx is the header's right-click menu.
+                          useStateStream.ts wires
                           streamConnection.ts (the stream's reconnects) to React;
                           hooks.ts (usePolling, useLatest), prefs.ts (the fetch and the
                           cache), one styles.css of design tokens, theme.ts (themes +
@@ -119,9 +126,11 @@ logic belongs where it can reach it. The stream's patching and reconnects (`stre
 the directory a torrent's data goes into (`dataFolder.ts`), what rtorrent can be sent as text
 (`rtorrentText.ts`), formatting and parsing, redaction, the preference shape and its syncing, the
 menu's placement and right-click rule (`components/menuRules.ts`), the toast hold
-(`components/toastHold.ts`), the order of a detail row's flags (`components/detail/flags.ts`) and
-where focus goes on selection or menu opening (`app/rowFocus.ts`) live apart from the components
-for exactly that reason. What cannot be split off is pinned by reading the source instead:
+(`components/toastHold.ts`), the order of a detail row's flags (`components/detail/flags.ts`), the
+width a dragged column may take and the stored widths' repair (`columnWidths.ts`), the column
+order and which show (`columnLayout.ts`) and where
+focus goes on selection or menu opening (`app/rowFocus.ts`) live apart from the components for
+exactly that reason. What cannot be split off is pinned by reading the source instead:
 `components/detail/tabs.test.ts` checks the detail tabs stay memoized, and
 `app/useTorrentActions.test.ts` that "Change directory" is pre-filled from `sharedDataFolder`,
 leaves out a magnet still fetching its metadata, and holds what the server would refuse. A pure
@@ -725,9 +734,12 @@ render above the modal layer so a dialog opening underneath does not cut them of
 
 Breakpoints live in `styles.css` and, where a component has to change rather than restyle, in
 `useMediaQuery.ts` — keep the two in step (`COMPACT_QUERY` is the 720px one). Columns drop by
-usefulness through 1280/1140/1024px via per-column classes (`col-added`, `col-ratio`, `col-eta`,
-`col-peers`); below 720px `TorrentTable` renders cards instead of a table, the sidebar becomes a
-fixed drawer, and detail/modals become full-screen sheets. On compact layouts the throttle,
+usefulness through 1379/1261/1115/1047/847/757px (Added; Ratio and ETA; Peers; Up; Size; Down),
+each at the width where Name would otherwise fall under its 160px floor — the sidebar, the
+columns still showing and that floor, summed from the defaults below, so a changed default
+means retuned breakpoints; they apply to `table.torrents:not([data-custom])` only (see the
+header menu below); below 720px `TorrentTable` renders cards instead of a table, the sidebar becomes
+a fixed drawer, and detail/modals become full-screen sheets. On compact layouts the throttle,
 console and settings buttons leave the header (`.compact-hide`) and reappear as the drawer's
 Tools group, the toolbar gains a sort dropdown (cards have no headers to click), and the live
 rates stay in the header in a slimmed form. Long-press opens the context menu on touch; the
@@ -743,15 +755,48 @@ measure that clamps its top (`placeMenu`, `components/menuRules.ts`); the styles
 is only the cap it is first measured under, and on a phone it is the viewport with the URL bar
 hidden, which left the last item — *Remove + delete data* — below the screen.
 
+**The header's right-click menu** (`ColumnMenu`) sorts by a column, auto-sizes it, moves it and
+hides or shows columns; the layout is `{ widths, order, hidden }` in localStorage
+`cascade.columns` (repaired on read), and `columns.tsx` draws every `th` and `td` from one
+definition per column, each carrying its `col-*` class. Name is pinned: first, never hidden or
+moved. Seeds and Priority are hidden until shown. The automatic layout is the default one: the
+breakpoints above drop columns through `--show-*` and `display: none`, and `--on-*` (1 showing,
+0 hidden) is the user's choice, the two multiplied together in the `min-width`. Once the visible
+set differs from the default (`isCustom`; order alone does not count) the table carries
+`data-custom`, the breakpoint rules (all scoped `:not([data-custom])`) stop, every chosen column
+stays and `.table-wrap` scrolls sideways instead. *Reset columns* returns to the automatic layout.
+Unlike `TorrentMenu`, whose every item closes it, a show/hide item leaves the menu open so
+several columns can be toggled in one go. Every column is also a sort key — 13 of them, mirrored
+in `web/src/preferences.ts` (`SORT_KEYS`) and `server/internal/prefs/prefs.go` (`SortKeys`) — so
+a new column needs a key in both, and in `sortValue`.
+
 **Nothing that updates with the state may size its own container.** Both tables run
 `table-layout: fixed` with per-column widths (`th.col-*`), the header's rate readouts and level
 chip have fixed widths, and the card layout's rate spans have a `min-width` — because an ETA
 ticking from `2m 54s` to `2m 9s` is one character narrower, and with content-sized columns the
-name column absorbs the difference and the whole table steps sideways on every update. Column
-widths are percentages so narrow windows squeeze rather than scroll; check with
-`getBoundingClientRect()` on the `th`s before and after a value change, not by eye. Nor may a row
-change height: a peer's Flags cell and a tracker's State cell (`.flags`) are one tag tall and show
-the tags that fit, whole, then an ellipsis. `flags.ts` lists what is wrong first, so that is what
+name column absorbs the difference and the whole table steps sideways on every update. A
+column's default is a pixel width sized to its widest realistic cell and header, a custom
+property on `table.torrents` (`--col-size` … `--col-added`) that `th.col-*` reads; it is the
+minimum, and from 1400px of window to 2560px it grows to a maximum (`clamp()` with a `vw` term),
+so Name, the one column that stretches, does not take the whole of a wide screen. A width the
+user dragged to (the `.col-resizer` handle on a column's right edge, kept in localStorage under
+`cascade.columns`) is set inline on the table by `TorrentTable` under the same name and wins.
+A handle is a divider with the next column showing: dragging it right widens this column and
+narrows that one (`splitWidths`), so the line follows the pointer and the table keeps its width.
+It cannot widen one column alone: Name, on the left, takes whatever the fixed columns leave, so a
+column whose own right edge is pinned would grow leftwards, away from the pointer. Name's width is
+not a property either, so the divider after it changes the next column and Name follows; fitting
+Name (double-click or Enter) sets its minimum, `--col-name-min`, to the widest name and tags, and
+the table then scrolls inside `.table-wrap` if the window cannot hold it. The last column showing
+has nothing to trade with, so `TorrentTable` marks it (`data-last`) and its handle is hidden.
+Name has no width and takes the rest, down to `--col-name-min` (160px): the table's `min-width`
+sums the check box, that floor and every showing column — a dropped one is multiplied by its
+`--show-*` property (the breakpoints') and by `--on-*` (the layout's, set inline by
+`layoutVars`), which an inline width cannot undo — and when widened columns leave less
+than the floor, `.table-wrap` scrolls sideways inside itself while the page never does. Check
+with `getBoundingClientRect()` on the `th`s before and after a value change, not by eye. Nor may a
+row change height, whether a state update or a column resize: cells clip and never wrap. A
+peer's Flags cell and a tracker's State cell (`.flags`) are one tag tall and show the tags that fit, whole, then an ellipsis. `flags.ts` lists what is wrong first, so that is what
 shows, and the cell's title and the expanded row name every flag (a touch screen has no title).
 A space drawn zero wide (`.flag-gap`) parts the tags, or the accessible name, `innerText` and a
 copy run them into one word ("bannedsnub"). Rows must not trade places either: `sortTorrents`

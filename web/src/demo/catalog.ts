@@ -132,7 +132,7 @@ export const CATALOG: CatalogTorrent[] = [
   {
     name: 'debian-13.1.0-amd64-netinst.iso', label: 'linux', size: 783_286_272, pieceLength: 256 * KiB,
     state: 'seeding', progress: 1, addedDays: 141, createdDays: 395, finishedDays: 141, ratio: 12.84,
-    down: 0, up: 380 * KiB, seeds: 1890, leechers: 37, peers: 5,
+    down: 0, up: 380 * KiB, seeds: 1890, leechers: 37, peers: 5, priority: 3,
     trackers: [['http://bttracker.example.org:6969/announce']],
   },
   {
@@ -164,7 +164,7 @@ export const CATALOG: CatalogTorrent[] = [
   {
     name: 'NetBSD-10.1-amd64.iso', label: 'bsd', size: 636_174_336, pieceLength: 256 * KiB,
     state: 'stopped', progress: 1, addedDays: 64, createdDays: 305, finishedDays: 64, ratio: 2.1,
-    down: 0, up: 120 * KiB, seeds: 64, leechers: 3, peers: 2,
+    down: 0, up: 120 * KiB, seeds: 64, leechers: 3, peers: 2, priority: 0,
     trackers: [['http://tracker.example.org:6969/announce']],
   },
   {
