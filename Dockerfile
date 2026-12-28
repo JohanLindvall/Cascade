@@ -33,7 +33,7 @@
 
 ARG ALPINE_VERSION=3.22
 ARG NODE_VERSION=24
-ARG GO_VERSION=1.26
+ARG GO_VERSION=1.27
 
 # --------------------------------------------------------------------------
 # 1a. build the web UI

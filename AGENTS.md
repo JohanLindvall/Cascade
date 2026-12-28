@@ -135,11 +135,11 @@ need no stub at all.
 Go runs in Docker too, as uid 1000 so the files it writes keep their owner:
 
 ```bash
-docker run --rm --user 1000:1000 -e HOME=/tmp -v "$PWD":/r -w /r/server golang:1.26-alpine \
+docker run --rm --user 1000:1000 -e HOME=/tmp -v "$PWD":/r -w /r/server golang:1.27-alpine \
   sh -c 'gofmt -l . ; go vet ./... && go test ./... && go run . options-docs'
 ```
 
-(`golang:1.26`, the Debian image, for `go test -race`, which needs cgo — `make race` runs that one.)
+(`golang:1.27`, the Debian image, for `go test -race`, which needs cgo — `make race` runs that one.)
 The whole repository is mounted because the server's tests read beyond `server/`: the option catalog
 is checked against `docker/entrypoint.sh` and the README, and `internal/game` keeps
 `web/src/game-catalog.json` — the badge ids and level titles `grim.test.ts` checks for a black metal
