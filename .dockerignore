@@ -5,8 +5,9 @@
 docs
 data
 *.md
-# The server's tests check the option catalog against it.
+# The CLI finds the root via README.md and checks the catalog in docs/README.md.
 !README.md
+!docs/README.md
 .github
 # Build state from local tooling, which must not steer the image's own
 # builds (a stale tsbuildinfo tells tsc -b there is nothing to check).

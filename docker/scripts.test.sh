@@ -16,14 +16,14 @@ EOF
 chmod +x "$fixture/bin/git"
 export PATH="$fixture/bin:$PATH"
 printf 'ARG RTORRENT_VERSION=0.16.24\n' > "$fixture/repo/Dockerfile"
-printf '**rtorrent 0.16.24, compiled from source**\nThe default is **0.16.24**\n' > "$fixture/repo/README.md"
+printf '**rtorrent 0.16.24, compiled from source**\n' > "$fixture/repo/README.md"
 if FAIL_GIT=1 sh "$fixture/repo/docker/bump-rtorrent.sh" >/dev/null 2>&1; then
   echo 'failed git discovery was swallowed' >&2; exit 1
 fi
 grep -Fq 'ARG RTORRENT_VERSION=0.16.24' "$fixture/repo/Dockerfile"
 sh "$fixture/repo/docker/bump-rtorrent.sh" > "$fixture/version"
 [ "$(cat "$fixture/version")" = '0.16.25' ]
-grep -Fq 'The default is **0.16.25**' "$fixture/repo/README.md"
+grep -Fq '**rtorrent 0.16.25, compiled from source**' "$fixture/repo/README.md"
 # A documentation mismatch must leave the Dockerfile untouched.
 printf 'ARG RTORRENT_VERSION=0.16.24\n' > "$fixture/repo/Dockerfile"
 if sh "$fixture/repo/docker/bump-rtorrent.sh" >/dev/null 2>&1; then

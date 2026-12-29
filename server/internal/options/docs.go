@@ -2,7 +2,7 @@
 
 package options
 
-// Keeping the catalog, the entrypoint and the README in step:
+// Keeping the catalog, the entrypoint and docs/README.md in step:
 //
 //	cascade options-docs           verify — used by CI, fails on any drift
 //	cascade options-docs --write   rewrite the generated regions of the README
@@ -27,7 +27,7 @@ import (
 const (
 	entrypointFile = "docker/entrypoint.sh"
 	configFile     = "server/internal/config/config.go"
-	readmeFile     = "README.md"
+	readmeFile     = "docs/README.md"
 )
 
 // internal lists variables the entrypoint uses for its own plumbing, not user
@@ -81,12 +81,12 @@ func Generate(readme string) (string, error) {
 	for _, m := range markers {
 		start := strings.Index(out, m.begin)
 		if start < 0 {
-			return "", fmt.Errorf("README is missing the %s marker", m.begin)
+			return "", fmt.Errorf("docs/README.md is missing the %s marker", m.begin)
 		}
 		from := start + len(m.begin)
 		end := strings.Index(out[from:], m.end)
 		if end < 0 {
-			return "", fmt.Errorf("README is missing the %s after %s", m.end, m.begin)
+			return "", fmt.Errorf("docs/README.md is missing the %s after %s", m.end, m.begin)
 		}
 		out = out[:from] + "\n" + m.render() + "\n" + out[from+end:]
 	}
@@ -138,7 +138,7 @@ func Check(root string) (problems []string, err error) {
 		return nil, err
 	}
 	if generated != string(readme) {
-		problems = append(problems, "README is out of date — run `cascade options-docs --write`")
+		problems = append(problems, "docs/README.md is out of date — run `cascade options-docs --write`")
 	}
 	return problems, nil
 }
