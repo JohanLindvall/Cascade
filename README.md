@@ -11,11 +11,6 @@ updates, five themes and optional sharing badges. The image includes rtorrent co
 source for linux/amd64 and linux/arm64. Cascade's Go server and React UI work with rtorrent
 from 0.9.8 to the release the image ships, adapting to the commands each version supports.
 
-> **Thank you to everyone who helps improve Cascade!**
-> Special thanks to [Chris Alexander (@crainte)](https://github.com/crainte) for
-> [making it possible to resize, reorder and hide torrent columns](https://github.com/JohanLindvall/Cascade/pull/34)
-> and adding the **Seeds** and **Priority** columns.
-
 [Install](#quick-start) · [Docker Compose](#docker-compose) · [UI tour](#the-ui) ·
 [Configuration](#configuration) · [API](#api) · [Contribute](CONTRIBUTING.md) · [Get help](SUPPORT.md)
 
@@ -1040,6 +1035,11 @@ You do not need to write Go or TypeScript to contribute.
   [good first issues](https://github.com/JohanLindvall/Cascade/labels/good%20first%20issue) and
   [help wanted](https://github.com/JohanLindvall/Cascade/labels/help%20wanted).
 - Follow the [Code of Conduct](CODE_OF_CONDUCT.md) when participating.
+
+Thanks to everyone who contributes to Cascade, including
+[Chris Alexander (@crainte)](https://github.com/crainte) for the
+[customizable torrent table](https://github.com/JohanLindvall/Cascade/pull/34)
+and the Seeds and Priority columns.
 
 Cascade is maintained by [Johan Lindvall](https://github.com/JohanLindvall).
 Support and reviews are best effort.
