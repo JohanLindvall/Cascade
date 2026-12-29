@@ -6,11 +6,8 @@
 #   docker/bump-rtorrent.sh 0.16.25    # a particular one
 #
 # The default lives in one place, the Dockerfile's ARG RTORRENT_VERSION — the
-# Makefile and release.yml read it from there — and the README names it in two
-# (the highlights and "Choosing the rtorrent version"). This rewrites those
-# three and nothing else: every other version in the docs is history and
-# stays put. What the new release presents itself as needs no edit either;
-# the Dockerfile's rule covers every release past 0.16.29.
+# Makefile and release.yml read it from there. Keep the README's single
+# version mention in sync. The Dockerfile handles the tracker identity.
 #
 # A release counts once libtorrent carries the same tag: from 0.15 on the two
 # ship together, and the build needs both.
@@ -57,23 +54,20 @@ fi
 old="$(printf '%s' "$current" | sed 's/\./\\./g')"
 # Check the documentation before changing either file; drift used to leave a
 # half-applied bump behind even though the command reported failure.
-if ! grep -Fq "**rtorrent $current, compiled from source**" README.md ||
-  ! grep -Fq "The default is **$current**" README.md; then
-  echo "bump-rtorrent: README does not name the current default in both expected places" >&2
+if ! grep -Fq "**rtorrent $current, compiled from source**" README.md; then
+  echo "bump-rtorrent: README does not name the current default" >&2
   exit 1
 fi
 sed -i.bak "s/^ARG RTORRENT_VERSION=$old\$/ARG RTORRENT_VERSION=$target/" Dockerfile
 sed -i.bak \
   -e "s/\*\*rtorrent $old, compiled from source\*\*/**rtorrent $target, compiled from source**/" \
-  -e "s/The default is \*\*$old\*\*/The default is **$target**/" \
   README.md
 rm -f Dockerfile.bak README.md.bak
 
 # Every edit has to have taken: a README reworded by hand would otherwise go
 # on naming the old default without anyone noticing.
 if ! grep -q "^ARG RTORRENT_VERSION=$target\$" Dockerfile ||
-  ! grep -q "\*\*rtorrent $target, compiled from source\*\*" README.md ||
-  ! grep -q "The default is \*\*$target\*\*" README.md; then
+  ! grep -q "\*\*rtorrent $target, compiled from source\*\*" README.md; then
   echo "bump-rtorrent: an edit did not take — check the Dockerfile and README by hand" >&2
   exit 1
 fi

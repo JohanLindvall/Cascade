@@ -1,7 +1,7 @@
 # Getting help with Cascade
 
-Start with the [quick start](README.md#quick-start), [Compose setup](README.md#docker-compose)
-or [configuration reference](README.md#configuration). The
+Start with the [quick start](README.md#quick-start), [Compose setup](docs/install.md#docker-compose)
+or [configuration reference](docs/README.md#configuration). The
 [live demo](https://johanlindvall.github.io/Cascade/) lets you check how the UI behaves without
 changing your installation.
 
@@ -28,7 +28,7 @@ docker compose logs --tail=100 cascade
 
 An error naming `WEB_PASS` before the container starts means you need to set a nonempty password
 in `.env`. An error naming another setting usually includes the expected format. Check it
-against the [configuration table](README.md#configuration), then run `docker compose up -d`.
+against the [configuration table](docs/README.md#configuration), then run `docker compose up -d`.
 
 If Docker reports a port is already allocated, change `WEB_PORT` or `PEER_PORT` in `.env`.
 Changing `PEER_PORT` updates both rtorrent's listening port and the TCP/UDP mappings.
@@ -75,19 +75,18 @@ that route and check its read timeout. The browser's Network panel should show a
 `text/event-stream` response. WebSockets are not required.
 
 If using a sub-path, set `WEB_BASE_PATH` and preserve that prefix when forwarding requests.
-See the [state stream](README.md#the-state-stream) for the protocol.
+See the [state stream](docs/api.md#the-state-stream) for the protocol.
 
 ### A setting is greyed out
 
-Cascade checks the running rtorrent's supported commands. Some newer versions still list setters
-that no longer work, so those controls are disabled too. Check **Settings → Backend** and the
-[version notes](README.md#what-changed-in-016). This is usually a backend limitation.
+Cascade disables unsupported and read-only settings. Check **Settings → Backend** and the
+[backend compatibility notes](docs/install.md#backend-compatibility).
 
 ### A torrent is stopped, or has no peers
 
 Read the torrent's error message and the Trackers tab first. A failed announce may indicate a
 tracker or client-version restriction; see
-[the version presented to trackers](README.md#the-version-presented-to-trackers).
+[the version presented to trackers](docs/install.md#the-version-presented-to-trackers).
 For incoming connections, publish the peer port and allow it through the host firewall and,
 where applicable, router or VPN.
 

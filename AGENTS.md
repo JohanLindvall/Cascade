@@ -25,7 +25,7 @@ server/                   the Go module: main.go serves, and answers the entrypo
   internal/rtorrent/rtorrenttest/  FakeClient, the scripted rtorrent the tests use
   internal/contracts/     the HTTP data shapes (web/src/contracts.ts mirrors them)
   internal/options/       every environment variable as one catalog; renders --help and the
-                          README's generated regions, and checks both against the container
+                          generated regions in docs/README.md, and checks both against the container
   internal/config/        Load(env) -> Config, defaults taken from the catalog; the validated
                           startup settings the entrypoint stages for the server
   internal/service/       all application behaviour: lifecycle.go (the housekeeping tick —
@@ -150,7 +150,7 @@ docker run --rm --user 1000:1000 -e HOME=/tmp -v "$PWD":/r -w /r/server golang:1
 
 (`golang:1.27`, the Debian image, for `go test -race`, which needs cgo — `make race` runs that one.)
 The whole repository is mounted because the server's tests read beyond `server/`: the option catalog
-is checked against `docker/entrypoint.sh` and the README, and `internal/game` keeps
+is checked against `docker/entrypoint.sh` and `docs/README.md`, and `internal/game` keeps
 `web/src/game-catalog.json` — the badge ids and level titles `grim.test.ts` checks for a black metal
 entry — in step with its table (`go test ./internal/game -run Catalog -update` rewrites it). The
 image's build stage copies those files in for the same reason.
@@ -198,10 +198,10 @@ oldest and newest**, because the command set genuinely differs.
 
 The default release is written once, as the Dockerfile's `ARG RTORRENT_VERSION`: the Makefile and
 `release.yml` read it from there, and other docs say "the default" rather than a number. The README
-names it in two phrases — the highlights' "**rtorrent X, compiled from source**" and "The default
-is **X**" — which `docker/bump-rtorrent.sh` rewrites along with the Dockerfile and checks it did;
-reword either and the script has to follow. That script is `make bump-rtorrent`, and it is what
-`.github/workflows/rtorrent-update.yml` runs every morning to open a pull request per new upstream
+names it once in "**rtorrent X, compiled from source**". The script `docker/bump-rtorrent.sh`
+updates that phrase with the Dockerfile and checks both. Keep the script in sync if you reword it.
+Both `make bump-rtorrent` and `.github/workflows/rtorrent-update.yml` use the script.
+The workflow runs every morning to open a pull request per new upstream
 release (Dependabot cannot follow a git tag compiled from source; `.github/dependabot.yml` covers
 the Go modules, the npm packages and the Actions). When such a pull request comes in, read the
 release notes for renamed commands and check settings still round-trip (quirk 7) before merging.
@@ -341,9 +341,9 @@ These are load-bearing. Breaking them produces faults or, worse, a crashed rtorr
    `on`/`off`. The SCGI port is held to decimal 1–65535 and the bind to addresses and names, which
    the server reads as rtorrent does. With a supplied rc kept (`keeps_supplied_rc`), only
    `RT_PORT_RANGE` (which the port probe uses either way), the SCGI port and bind (which say what
-   to wait for and where the server connects) and the booleans are checked. Those two are the one
-   place where a value that started rtorrent before is refused now: earlier releases ignored them
-   with a kept rc, so a malformed leftover stops the start, and the README tells upgraders so.
+   to wait for and where the server connects) and the booleans are checked. The
+   [configuration guide](docs/README.md#value-formats) explains how the SCGI settings must
+   match the supplied rc.
 
    rtorrent accepts one SCGI listener: a second `network.scgi.open_*` stops the rc with "SCGI
    already enabled." (0.9.8 and 0.16 alike). The rc used to open the socket and then the port, so
@@ -494,8 +494,8 @@ These are load-bearing. Breaking them produces faults or, worse, a crashed rtorr
    private trackers whitelist client versions and refuse anything newer, which reaches the UI
    only as a failed announce (and, on 0.16.22, only as `v6 : Could not resolve hostname`, since
    libtorrent prefers a failed AAAA lookup over the real reply). Move the two together: a
-   tracker checking both sees a mismatch otherwise. The prefix of each release is spelled out in
-   the README's *The version presented to trackers*.
+   tracker checking both sees a mismatch otherwise. The prefix format is explained in
+   [the tracker identity guide](docs/install.md#the-version-presented-to-trackers).
 
 14. **`network.proxy.global.set` crashes rtorrent on a host it cannot read as a numeric address**
    (0.16.16, which added it, to 0.16.25: the numeric lookup "succeeds" with no address and the
@@ -570,14 +570,14 @@ Every environment variable the container understands is declared once, in
   server cannot read an undocumented variable.
 - `docker run --rm cascade --help` renders it (the entrypoint answers `-h`/`--help`/`help` before
   any setup, so it works in any environment).
-- The README's `<!-- generated: … -->` regions — the sample `docker run` and the whole
-  Configuration section — are produced from it by `cascade options-docs --write` (`go run .
+- The `<!-- generated: … -->` regions in `docs/README.md` — the sample `docker run` and the
+  configuration tables — are produced from it by `cascade options-docs --write` (`go run .
   options-docs --write` in `server/`).
 - `cascade options-docs` (in CI, and a test of the options package) fails if the entrypoint or
   `internal/config` reads a variable missing from the catalog, if a catalogued option is read by
-  nothing, or if the README has drifted.
+  nothing, or if `docs/README.md` has drifted.
 
-Adding an option therefore means adding it to `options.go` and regenerating: the README with
+Adding an option therefore means adding it to `options.go` and regenerating `docs/README.md` with
 `options-docs --write`, and the golden `--help` and README renderings in
 `internal/options/testdata` with `go test ./internal/options -update`. Hand-editing the generated
 README regions will fail CI.
@@ -836,10 +836,9 @@ What a visitor sees decides whether the code gets read, so it is held to the cod
   run` that works as written (named volumes, the UI bound to 127.0.0.1, credentials, because
   without them any page the visitor opens can reach Cascade through DNS rebinding; `--stop-timeout
   60`; checked against the published image), then `docs/screenshot-main.png`, taken from the demo.
-  Keep every claim true when behaviour changes. The pitch names no rtorrent release but the
-  oldest it supports and "the release the image ships", so no bump can make it stale, not even
-  one into a new series; the release number itself lives in the two phrases `bump-rtorrent.sh`
-  rewrites, in the highlights and under *Choosing the rtorrent version*.
+  Keep the quick start short. The only release number lives under *Choosing the rtorrent
+  version*, where `bump-rtorrent.sh` updates it. Keep detailed instructions in `docs/` and
+  link them from the README and [documentation index](docs/README.md).
 - **Licensing is MIT** (`LICENSE`), and every source file says so in its first line — `//`, `#`,
   `/* */` or `<!-- -->` around `SPDX-License-Identifier: MIT`, after a shebang, the Dockerfile's
   `# syntax=` directive or the HTML doctype, which must stay first, and followed by a blank line in
@@ -979,7 +978,7 @@ What a visitor sees decides whether the code gets read, so it is held to the cod
   quirk 5. The check can outlive any HTTP request, which is why the restart cannot live in the
   handler; pending entries survive only in memory and expire after a day.
 - **The UI watches one stream rather than polling.** `GET /api/stream` sends a page a snapshot of
-  the state, then only what changed; the wire format is in the README (*The state stream*).
+  the state, then only what changed; see [the state stream](docs/api.md#the-state-stream) for the wire format.
   `internal/stream`'s hub reads the state once per interval however many pages are open, not at
   all while none is, and straight after any request that may have changed something, so an
   action's effect arrives without the page asking. That wake is in `route` (`server.go`): every
@@ -1178,7 +1177,7 @@ What a visitor sees decides whether the code gets read, so it is held to the cod
 - The listing multicall asks only for fields something maps: `d.state` and `d.peers_accounted`
   were fetched on every poll for years and read by nothing, and every stray field is one more
   command per torrent per read on a single-threaded rtorrent.
-- CI and releases are described in the README (*Development*); what a maintainer needs beyond
+- CI and releases are described in [Contributing](CONTRIBUTING.md#ci-and-releases); what a maintainer needs beyond
   that: every probe of a running image is `docker/api-smoke.py` — CI's smoke and compat jobs,
   `make smoke` and the release — so they cannot drift apart, and it takes the container's name
   to give up as soon as the container exits. Main pushes skip CI's smoke job because

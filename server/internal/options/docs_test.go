@@ -124,7 +124,7 @@ func load() {
 func TestCheckNamesADriftedReadme(t *testing.T) {
 	root := fakeRepo(t)
 	writeFile(t, root, readmeFile, readmeTemplate)
-	want := []string{"README is out of date — run `cascade options-docs --write`"}
+	want := []string{"docs/README.md is out of date — run `cascade options-docs --write`"}
 	if problems := check(t, root); !slices.Equal(problems, want) {
 		t.Fatalf("got %q, want %q", problems, want)
 	}
@@ -163,11 +163,11 @@ func TestGenerateNamesAMissingMarker(t *testing.T) {
 	for _, c := range []struct{ readme, want string }{
 		{
 			strings.Replace(readmeTemplate, "<!-- generated: usage -->", "", 1),
-			"README is missing the <!-- generated: usage --> marker",
+			"docs/README.md is missing the <!-- generated: usage --> marker",
 		},
 		{
 			readmeTemplate[:strings.LastIndex(readmeTemplate, "<!-- /generated -->")],
-			"README is missing the <!-- /generated --> after <!-- generated: options -->",
+			"docs/README.md is missing the <!-- /generated --> after <!-- generated: options -->",
 		},
 	} {
 		if _, err := Generate(c.readme); err == nil || err.Error() != c.want {
@@ -228,7 +228,7 @@ func TestTheReadmeIsInStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	if generated != string(readme) {
-		t.Fatalf("README.md is out of step with the catalog — run `cascade options-docs --write`; %s",
+		t.Fatalf("docs/README.md is out of step with the catalog — run `cascade options-docs --write`; %s",
 			firstDifference(generated, string(readme)))
 	}
 }
