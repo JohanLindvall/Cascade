@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { PROGRESS_BAR_MIN, fitFromMeasures, type ColumnKey } from '../columnWidths.ts';
+import { PROGRESS_BAR_MIN, fitFromMeasures, isColumnKey, type ColumnKey } from '../columnWidths.ts';
 
 /** Slack so a value that just fits is not ellipsized by a sub-pixel. */
 const SLACK = 4;
@@ -52,15 +52,24 @@ function progressGap(cell: Element): number {
   return parseFloat(style.columnGap) || parseFloat(style.gap) || PROGRESS_GAP;
 }
 
+// CSS is the authority on breakpoint visibility. Never measure a hidden
+// header: its zero-width cells would overwrite a saved width with the minimum.
+export function renderedColumns(table: HTMLTableElement): ColumnKey[] {
+  return [...table.querySelectorAll<HTMLElement>('thead th[data-col]')]
+    .filter((header) => header.offsetWidth > 0)
+    .map((header) => header.dataset.col)
+    .filter(isColumnKey);
+}
+
 /**
  * The width that shows a column's header and every value in it, measured from
  * the rendered table. Header and body are fitted with their own extras (the
  * header also holds the resize handle) and the wider wins. The arithmetic is
  * `fitFromMeasures`'s; this only reads the DOM.
  */
-export function fitColumn(table: HTMLTableElement, key: ColumnKey): number {
+export function fitColumn(table: HTMLTableElement, key: ColumnKey): number | undefined {
   const th = table.querySelector<HTMLTableCellElement>(`th[data-col="${key}"]`);
-  if (!th?.parentElement) return fitFromMeasures([], 0, key);
+  if (!th?.parentElement || !th.offsetWidth) return undefined;
   const index = Array.prototype.indexOf.call(th.parentElement.children, th);
 
   let fitted = fitFromMeasures([], 0, key);

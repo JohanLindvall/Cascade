@@ -15,6 +15,7 @@ import {
   fitFromMeasures,
   isColumnKey,
   keyDelta,
+  nameMinimum,
   resizeWidth,
   sanitizeWidths,
   splitWidths,
@@ -198,4 +199,25 @@ test('splitWidths with Name on the left floors it and never caps it', () => {
 test('splitWidths ignores a bad delta and pulls a column that is out of bounds back in', () => {
   assert.deepEqual(splitWidths(NaN, { key: 'size', width: 100 }, { key: 'progress', width: 200 }), { left: 100, right: 200 });
   assert.deepEqual(splitWidths(10, { key: 'size', width: 100 }, { key: 'progress', width: 20 }), { left: 72, right: MIN_WIDTH });
+});
+
+test('fitting a large list does not pass every row as a function argument', () => {
+  const measures = Array<number>(200_000).fill(60);
+  measures[123_456] = 123.5;
+  assert.equal(fitFromMeasures(measures, 10), 134);
+});
+
+test('the Name minimum tracks the divider only when the table scrolls', () => {
+  const size = { key: 'size', width: 90 } as const;
+  const name = { key: 'name', width: 160, atMinimum: true } as const;
+  const moved = splitWidths(25, name, size);
+  assert.deepEqual(moved, { left: 185, right: 65 });
+  assert.equal(nameMinimum(moved.left, name), 185);
+  const fitted = { ...name, width: 512 };
+  assert.equal(nameMinimum(splitWidths(-25, fitted, size).left, fitted, 512), 487);
+  const capped = { ...name, width: NAME_MAX_WIDTH };
+  assert.deepEqual(splitWidths(10, capped, size), { left: NAME_MAX_WIDTH, right: 90 });
+  const stretching = { ...name, width: 400, atMinimum: false };
+  assert.equal(nameMinimum(420, stretching), NAME_MIN_WIDTH);
+  assert.equal(nameMinimum(380, stretching, 395), 380);
 });

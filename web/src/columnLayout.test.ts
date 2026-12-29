@@ -179,3 +179,14 @@ test('every column has a label and a distinct class', () => {
   assert.equal(Object.keys(COLUMN_LABELS).length, COLUMN_KEYS.length);
   assert.equal(Object.keys(COLUMN_CLASS).length, COLUMN_KEYS.length);
 });
+
+test('moves skip breakpoint-hidden columns and stop at the last rendered header', () => {
+  const layout = defaultLayout();
+  const shown = ['name', 'size', 'progress', 'status', 'downRate'] as const;
+  const moved = moveColumn(layout, 'status', 1, shown);
+  assert.deepEqual(moved.order.slice(2, 7), ['downRate', 'peers', 'seeds', 'priority', 'status']);
+  assert.deepEqual(moved.hidden, layout.hidden);
+  assert.deepEqual(moveColumn(layout, 'downRate', -1, shown), moved);
+  assert.equal(moveColumn(layout, 'downRate', 1, shown), layout);
+  assert.equal(moveColumn(layout, 'peers', 1, shown), layout);
+});

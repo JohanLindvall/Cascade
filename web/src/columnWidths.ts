@@ -90,26 +90,34 @@ export function clampWidth(px: number, key?: ColumnKey): number {
 export interface Side {
   key: ColumnKey;
   width: number;
+  /** In an overflowing table Name is held at its minimum instead of stretching. */
+  atMinimum?: boolean;
 }
 
 /**
  * A divider dragged by `delta` px (right is positive): the column on its left
  * gets wider and the one on its right narrower by the same amount, so the table's
  * total does not change and the divider stays under the pointer. Name takes the
- * rest of the table, so it has a floor and no ceiling here. The movement is cut
- * where either column would leave its bounds, and is nothing if one already has.
+ * rest of the table. Its ceiling only applies when dragging its minimum
+ * in a scrolling table. Movement stops at either column's bounds.
  */
 export function splitWidths(delta: number, left: Side, right: Side): { left: number; right: number } {
   const bounds = (key: ColumnKey) => {
     const { min, max } = widthBounds(key);
     return { min, max: key === 'name' ? Infinity : max };
   };
-  const l = bounds(left.key);
+  const l = left.atMinimum ? widthBounds(left.key) : bounds(left.key);
   const r = bounds(right.key);
   const lo = Math.max(l.min - left.width, right.width - r.max);
   const hi = Math.min(l.max - left.width, right.width - r.min);
   const moved = Number.isFinite(delta) && lo <= hi ? Math.min(hi, Math.max(lo, Math.round(delta))) : 0;
   return { left: Math.round(left.width + moved), right: Math.round(right.width - moved) };
+}
+
+// While the table scrolls, moving Name must move its minimum by exactly
+// the same amount. Otherwise leave it free to shrink with the viewport.
+export function nameMinimum(moved: number, left: Side, current = NAME_MIN_WIDTH): number {
+  return left.atMinimum ? moved : Math.min(moved, current);
 }
 
 export function sanitizeWidths(raw: unknown): ColumnWidths {
@@ -138,7 +146,9 @@ export function keyDelta(key: string, shift: boolean): number | null {
 /** Width that fits the widest measured content plus the cell's padding and handle. */
 export function fitFromMeasures(contentWidths: readonly number[], extra: number, key?: ColumnKey): number {
   if (contentWidths.length === 0) return widthBounds(key).min;
-  return clampWidth(Math.ceil(Math.max(...contentWidths)) + extra, key);
+  // Passing one argument per row to Math.max exceeds the engine's argument limit on large lists.
+  const widest = contentWidths.reduce((max, px) => Math.max(max, px));
+  return clampWidth(Math.ceil(widest) + extra, key);
 }
 
 export function widthVars(widths: ColumnWidths): Record<string, string> {

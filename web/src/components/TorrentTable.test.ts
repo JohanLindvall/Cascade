@@ -56,8 +56,8 @@ test('a divider trades width with the next column showing, and the last one has 
   const body = resizer();
   assert.match(body, /splitWidths\(/);
   assert.match(body, /neighbourOf\(/);
-  // Name has no width property, so only the other side of its divider is written.
-  assert.match(body, /if \(left\.key !== 'name'\)/);
+  // A Name step commits both sides together so its reset can undo the trade.
+  assert.match(body, /onResize\('name', leftWidth\(left, moved\.left\), \{ key: right\.key, width: moved\.right \}\)/);
   assert.match(source, /toggleAttribute\('data-last'/);
 });
 

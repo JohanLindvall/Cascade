@@ -519,15 +519,20 @@ failed reads. Search combines with the sidebar's filters.
 | `Esc` | Close the current menu, dialog or drawer, then clear the selection |
 
 Column headers sort from the keyboard, detail tabs follow the arrow keys, and the detail pane's
-resize handle takes `↑`/`↓`. Each column has a resize handle on its right edge: drag it to make the column wider and the next
-one narrower, or focus it and press `←`/`→` to move it (`Shift` for larger steps). Double-click, or
-`Enter`, fits the column to its content; on Name, that makes room for the longest name and its
-labels. `Delete`, or `Shift`+double-click, restores the default width. Right-click a header for a
-menu to sort by it, auto-size it, move it and hide or show columns (Seeds and Priority are hidden
-until shown). Once you change which columns show, they all stay, and the table scrolls sideways
-when the window is too narrow for them; *Reset columns* brings back the automatic behaviour.
-Widths, order and the shown columns are kept in the browser. Removing asks first, in a dialog that lists what is about to go;
-setting a label or a directory lists the torrents it applies to and offers existing labels.
+resize handle takes `↑`/`↓`. Drag a divider to give one column space from the next visible
+column, or focus it and press `←`/`→` (`Shift` for larger steps). Double-click or press `Enter`
+to fit the column to its content. On Name, this sets a minimum for the names and labels.
+`Delete` or `Shift`+double-click restores the default width. If you dragged the Name divider,
+resetting Name also restores its neighbour's previous width unless you resized it separately.
+
+Right-click a header to sort, move, fit, hide or show columns. Seeds and Priority start hidden.
+**Auto-size all columns** fits the visible columns, including Name, and preserves widths for
+columns hidden at the current window size. Once you change which columns show, they all stay
+visible and the table scrolls sideways when space runs out. **Reset columns** restores the
+automatic layout. Widths, order and visibility are saved in the browser.
+
+Removing opens a confirmation dialog listing the affected torrents. Setting a label or a
+directory lists the torrents it applies to and offers existing labels.
 
 On a phone, a card opens its details; its checkbox selects it for bulk actions without opening
 the details sheet. The filters drawer and details sheet keep keyboard focus inside while open;

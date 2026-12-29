@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { COLUMN_LABELS, visibleColumns, type ColumnLayout } from '../columnLayout.ts';
+import { COLUMN_LABELS, type ColumnLayout } from '../columnLayout.ts';
 import type { ColumnKey, ColumnWidths } from '../columnWidths.ts';
 import { IconDown, IconRefresh, IconUp } from './icons';
 import { ContextMenu, MenuGroup, MenuItem } from './menu';
@@ -26,6 +26,7 @@ export function ColumnMenu({
   x,
   y,
   column,
+  shown,
   layout,
   widths,
   actions,
@@ -34,6 +35,7 @@ export function ColumnMenu({
   x: number;
   y: number;
   column: ColumnKey | null;
+  shown: readonly ColumnKey[];
   layout: ColumnLayout;
   widths: ColumnWidths;
   actions: ColumnMenuActions;
@@ -45,7 +47,6 @@ export function ColumnMenu({
     onClose();
     act();
   };
-  const shown = visibleColumns(layout);
   // Index 0 is Name, which never moves, so the first movable column is at 1.
   const index = column === null ? -1 : shown.indexOf(column);
   const display: ColumnKey[] = ['name', ...layout.order];
@@ -64,7 +65,7 @@ export function ColumnMenu({
               label="Sort descending"
               onClick={pick(() => actions.sort(column, 'desc'))}
             />
-            <MenuItem label="Auto-size column" onClick={pick(() => actions.fit(column))} />
+            <MenuItem label="Auto-size column" disabled={index < 0} onClick={pick(() => actions.fit(column))} />
             <MenuItem
               label="Reset width"
               disabled={widths[column] === undefined}
@@ -83,7 +84,7 @@ export function ColumnMenu({
                   disabled={index < 1 || index >= shown.length - 1}
                   onClick={pick(() => actions.move(column, 1))}
                 />
-                <MenuItem label="Hide column" onClick={pick(() => actions.toggle(column))} />
+                <MenuItem label="Hide column" disabled={index < 0} onClick={pick(() => actions.toggle(column))} />
               </>
             )}
           </MenuGroup>

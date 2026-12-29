@@ -17,6 +17,7 @@ import {
   columnVar,
   isColumnKey,
   keyDelta,
+  nameMinimum,
   splitWidths,
   widthBounds,
   widthVars,
@@ -81,7 +82,7 @@ interface TorrentTableProps {
   empty: { title: string; hint?: string };
   /** Stored column widths in px; a column without one keeps the stylesheet's default. */
   widths: ColumnWidths;
-  onResizeColumn: (key: ColumnKey, px: number) => void;
+  onResizeColumn: (key: ColumnKey, px: number, partner?: Side) => void;
   onResetColumn: (key: ColumnKey) => void;
   /** Which columns show, and in what order. */
   layout: ColumnLayout;
@@ -126,12 +127,11 @@ function markLastColumn(table: HTMLTableElement): void {
 /**
  * The handle on a column's right edge, a divider with the column after it:
  * dragging it right makes this column wider and that one narrower, so the line
- * follows the pointer and the table keeps its width. Name has no width of its
- * own, it takes the rest, so the divider after it changes the next column and
- * Name follows; fitting Name sets its minimum instead. During a drag the widths
- * go straight onto the table's custom properties, so the page is not
- * re-rendered on every pointer move; they are committed once, when the pointer
- * is let go.
+ * follows the pointer and the table keeps its width. Name stretches unless
+ * the table already scrolls, in which case its minimum has to move with the
+ * divider. During a drag the widths go straight onto the table's custom
+ * properties to avoid re-rendering the page on every pointer move. Only
+ * commit the widths on release.
  */
 function ColumnResizer({
   columnKey,
@@ -143,7 +143,7 @@ function ColumnResizer({
   columnKey: ColumnKey;
   label: string;
   width: number | undefined;
-  onResize: (key: ColumnKey, px: number) => void;
+  onResize: (key: ColumnKey, px: number, partner?: Side) => void;
   onReset: (key: ColumnKey) => void;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -162,30 +162,50 @@ function ColumnResizer({
   // comes from the stylesheet), so it is set on the element instead of rendered.
   const syncValue = () => {
     const element = ref.current;
-    if (element) element.setAttribute('aria-valuenow', String(Math.round(drawnWidth(element))));
+    if (!element) return;
+    const px = Math.round(drawnWidth(element));
+    if (!px) return;
+    element.setAttribute('aria-valuenow', String(px));
+    element.setAttribute('aria-valuemax', String(Math.max(widthMax, px)));
   };
-  useLayoutEffect(syncValue, [width]);
+  // The drawn width can change when a neighbour changes or a breakpoint
+  // passes, even if this column's stored width stays the same.
+  useLayoutEffect(() => {
+    const th = ref.current?.closest('th');
+    if (!th) return;
+    const observer = new ResizeObserver(syncValue);
+    observer.observe(th);
+    return () => observer.disconnect();
+  }, [widthMax]);
 
   /** Both sides of the divider as drawn now, or null with nothing to trade with. */
   const sides = (element: Element): { left: Side; right: Side } | null => {
     const th = element.closest('th');
     const next = th && neighbourOf(th);
     if (!th || !next) return null;
+    const wrap = th.closest('.table-wrap');
+    const atMinimum = columnKey === 'name' && !!wrap && wrap.scrollWidth > wrap.clientWidth;
     return {
-      left: { key: columnKey, width: th.getBoundingClientRect().width },
+      left: { key: columnKey, width: th.getBoundingClientRect().width, atMinimum },
       right: { key: next.key, width: next.element.getBoundingClientRect().width },
     };
   };
 
-  /** Name's width is not a property: it follows the column that gave way. */
+  const leftWidth = (left: Side, px: number) => left.key === 'name' ? nameMinimum(px, left, width) : px;
+
   const paint = (table: HTMLTableElement, moved: { left: number; right: number }, left: Side, right: Side) => {
     table.style.setProperty(columnVar(right.key), `${moved.right}px`);
-    if (left.key !== 'name') table.style.setProperty(columnVar(left.key), `${moved.left}px`);
+    table.style.setProperty(columnVar(left.key), `${leftWidth(left, moved.left)}px`);
   };
 
   const commit = (moved: { left: number; right: number }, left: Side, right: Side) => {
-    onResize(right.key, moved.right);
-    if (left.key !== 'name') onResize(left.key, moved.left);
+    if (moved.right === Math.round(right.width)) return;
+    if (left.key === 'name') {
+      onResize('name', leftWidth(left, moved.left), { key: right.key, width: moved.right });
+    } else {
+      onResize(right.key, moved.right);
+      onResize(left.key, moved.left);
+    }
   };
 
   const endDrag = (restore: boolean) => {
@@ -255,8 +275,8 @@ function ColumnResizer({
     if (!state || event.pointerId !== state.pointerId) return;
     event.stopPropagation();
     const moved = splitWidths(event.clientX - state.startX, state.left, state.right);
-    const changed = state.moved;
-    endDrag(false);
+    const changed = moved.right !== Math.round(state.right.width);
+    endDrag(!changed);
     if (changed) commit(moved, state.left, state.right);
   };
 
@@ -264,13 +284,12 @@ function ColumnResizer({
   // after pointerup the drag is already gone and this does nothing.
   const onCancel = () => endDrag(true);
 
-  /** Fit to content. Name cannot be set to a width, so its minimum is raised, or dropped when it already shows all. */
+  /** Always keep the measured minimum, even when an earlier fit already supplied it. */
   const fit = (element: Element) => {
     const table = tableOf(element);
     if (!table) return;
     const px = fitColumn(table, columnKey);
-    if (columnKey === 'name' && px <= drawnWidth(element)) onReset(columnKey);
-    else onResize(columnKey, px);
+    if (px !== undefined) onResize(columnKey, px);
   };
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLSpanElement>) => {

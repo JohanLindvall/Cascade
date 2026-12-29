@@ -60,3 +60,11 @@ test('MenuItem supports toggled as a checkbox item', () => {
   assert.match(menuSource, /menuitemcheckbox/);
   assert.match(menuSource, /menuitemradio/);
 });
+
+test('unchecking the current column disables Hide and Auto-size while the menu stays open', () => {
+  for (const label of ['Hide column', 'Auto-size column']) {
+    const item = items.find((props) => props.includes('label="' + label + '"'));
+    assert.ok(item);
+    assert.match(item, /disabled=\{index < 0\}/);
+  }
+});

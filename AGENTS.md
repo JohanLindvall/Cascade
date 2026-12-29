@@ -756,7 +756,7 @@ is only the cap it is first measured under, and on a phone it is the viewport wi
 hidden, which left the last item — *Remove + delete data* — below the screen.
 
 **The header's right-click menu** (`ColumnMenu`) sorts by a column, auto-sizes it, moves it and
-hides or shows columns; the layout is `{ widths, order, hidden }` in localStorage
+hides or shows columns; the layout is `{ widths, order, hidden, namePartner? }` in localStorage
 `cascade.columns` (repaired on read), and `columns.tsx` draws every `th` and `td` from one
 definition per column, each carrying its `col-*` class. Name is pinned: first, never hidden or
 moved. Seeds and Priority are hidden until shown. The automatic layout is the default one: the
@@ -766,9 +766,11 @@ set differs from the default (`isCustom`; order alone does not count) the table 
 `data-custom`, the breakpoint rules (all scoped `:not([data-custom])`) stop, every chosen column
 stays and `.table-wrap` scrolls sideways instead. *Reset columns* returns to the automatic layout.
 Unlike `TorrentMenu`, whose every item closes it, a show/hide item leaves the menu open so
-several columns can be toggled in one go. Every column is also a sort key — 13 of them, mirrored
-in `web/src/preferences.ts` (`SORT_KEYS`) and `server/internal/prefs/prefs.go` (`SortKeys`) — so
-a new column needs a key in both, and in `sortValue`.
+several columns can be toggled in one go. Read the rendered headers again after a toggle.
+Only headers that occupy space count for moves and fitting. CSS can hide a checked column,
+and measuring it would overwrite its saved width with the minimum. The 13 sort keys include
+every column and Label. Keep `web/src/preferences.ts` (`SORT_KEYS`),
+`server/internal/prefs/prefs.go` (`SortKeys`) and `sortValue` in sync.
 
 **Nothing that updates with the state may size its own container.** Both tables run
 `table-layout: fixed` with per-column widths (`th.col-*`), the header's rate readouts and level
@@ -784,10 +786,12 @@ user dragged to (the `.col-resizer` handle on a column's right edge, kept in loc
 A handle is a divider with the next column showing: dragging it right widens this column and
 narrows that one (`splitWidths`), so the line follows the pointer and the table keeps its width.
 It cannot widen one column alone: Name, on the left, takes whatever the fixed columns leave, so a
-column whose own right edge is pinned would grow leftwards, away from the pointer. Name's width is
-not a property either, so the divider after it changes the next column and Name follows; fitting
-Name (double-click or Enter) sets its minimum, `--col-name-min`, to the widest name and tags, and
-the table then scrolls inside `.table-wrap` if the window cannot hold it. The last column showing
+column whose own right edge is pinned would grow leftwards, away from the pointer. When the
+table scrolls, Name is already at its minimum, so drag that minimum with the divider. Store its
+neighbour's key and prior width in `namePartner` so resetting Name can restore both sides even
+after a reload. Editing the neighbour independently retires that record. Fitting Name always
+sets `--col-name-min` to the measured width within bounds, even if a previous fit supplied the
+space. This keeps a second fit from undoing the first. The last column showing
 has nothing to trade with, so `TorrentTable` marks it (`data-last`) and its handle is hidden.
 Name has no width and takes the rest, down to `--col-name-min` (160px): the table's `min-width`
 sums the check box, that floor and every showing column — a dropped one is multiplied by its

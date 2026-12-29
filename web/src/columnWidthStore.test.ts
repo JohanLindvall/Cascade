@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { readColumnState, writeColumnState } from './columnWidthStore.ts';
+import { readColumnState, resetColumnWidth, setColumnWidth, writeColumnState } from './columnWidthStore.ts';
 import { defaultLayout } from './columnLayout.ts';
 
 const KEY = 'cascade.columns';
@@ -126,5 +126,32 @@ describe('column state store', () => {
     layout.hidden = [...layout.hidden, 'ratio'];
     writeColumnState({ widths: {}, layout });
     assert.equal(stub.data.has(KEY), true);
+  });
+
+  it('resets both sides of the Name divider after repeated steps and a reload', () => {
+    for (const before of [DEFAULT, setColumnWidth(DEFAULT, 'size', 115)]) {
+      const first = setColumnWidth(before, 'name', 160, { key: 'size', width: 80 });
+      const second = setColumnWidth(first, 'name', 160, { key: 'size', width: 72 });
+      writeColumnState(second);
+      const restored = readColumnState();
+      assert.deepEqual(restored.widths, { name: 160, size: 72 });
+      assert.deepEqual(resetColumnWidth(restored, 'name'), before);
+    }
+  });
+
+  it('resetting Name respects a later edit or reset of its neighbour', () => {
+    const before = setColumnWidth(DEFAULT, 'size', 115);
+    const drag = setColumnWidth(before, 'name', 220, { key: 'size', width: 55 });
+    const edited = setColumnWidth(drag, 'size', 100);
+    assert.deepEqual(resetColumnWidth(edited, 'name').widths, { size: 100 });
+    assert.deepEqual(resetColumnWidth(resetColumnWidth(drag, 'size'), 'name'), DEFAULT);
+  });
+
+  it('repairs invalid divider history from storage', () => {
+    const widths = { name: 220, size: 65 };
+    for (const namePartner of [null, 42, { key: 'name' }, { key: 'bogus' }, { key: 'size', previous: 'wide' }]) {
+      stub.data.set(KEY, JSON.stringify({ widths, namePartner }));
+      assert.deepEqual(readColumnState(), { ...DEFAULT, widths });
+    }
   });
 });

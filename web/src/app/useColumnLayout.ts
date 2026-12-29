@@ -6,10 +6,12 @@ import {
   COLUMN_WIDTHS_KEY,
   defaultColumnState,
   readColumnState,
+  resetColumnWidth,
+  setColumnWidth,
   writeColumnState,
   type ColumnState,
 } from '../columnWidthStore';
-import { clampWidth, type ColumnKey, type ColumnWidths } from '../columnWidths';
+import type { ColumnKey, ColumnWidths, Side } from '../columnWidths';
 import { moveColumn as moveInLayout, toggleColumn as toggleInLayout, type ColumnLayout } from '../columnLayout';
 
 /**
@@ -21,10 +23,10 @@ import { moveColumn as moveInLayout, toggleColumn as toggleInLayout, type Column
 export function useColumnLayout(): {
   widths: ColumnWidths;
   layout: ColumnLayout;
-  setWidth: (key: ColumnKey, px: number) => void;
+  setWidth: (key: ColumnKey, px: number, partner?: Side) => void;
   resetWidth: (key: ColumnKey) => void;
   resetAllWidths: () => void;
-  moveColumn: (key: ColumnKey, dir: -1 | 1) => void;
+  moveColumn: (key: ColumnKey, dir: -1 | 1, shown: readonly ColumnKey[]) => void;
   toggleColumn: (key: ColumnKey) => void;
   resetLayout: () => void;
 } {
@@ -34,26 +36,21 @@ export function useColumnLayout(): {
   const saved = useRef(JSON.stringify(state));
   const latest = useLatest(state);
 
-  const setWidth = useCallback((key: ColumnKey, px: number) => {
-    setState((prev) => ({ ...prev, widths: { ...prev.widths, [key]: clampWidth(px, key) } }));
+  const setWidth = useCallback((key: ColumnKey, px: number, partner?: Side) => {
+    setState((prev) => setColumnWidth(prev, key, px, partner));
   }, []);
 
   const resetWidth = useCallback((key: ColumnKey) => {
-    setState((prev) => {
-      if (!(key in prev.widths)) return prev;
-      const widths = { ...prev.widths };
-      delete widths[key];
-      return { ...prev, widths };
-    });
+    setState((prev) => resetColumnWidth(prev, key));
   }, []);
 
   const resetAllWidths = useCallback(() => {
-    setState((prev) => (Object.keys(prev.widths).length === 0 ? prev : { ...prev, widths: {} }));
+    setState((prev) => (Object.keys(prev.widths).length === 0 ? prev : { layout: prev.layout, widths: {} }));
   }, []);
 
-  const moveColumn = useCallback((key: ColumnKey, dir: -1 | 1) => {
+  const moveColumn = useCallback((key: ColumnKey, dir: -1 | 1, shown: readonly ColumnKey[]) => {
     setState((prev) => {
-      const layout = moveInLayout(prev.layout, key, dir);
+      const layout = moveInLayout(prev.layout, key, dir, shown);
       return JSON.stringify(layout) === JSON.stringify(prev.layout) ? prev : { ...prev, layout };
     });
   }, []);

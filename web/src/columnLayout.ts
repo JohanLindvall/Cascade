@@ -105,16 +105,20 @@ export function isCustom(layout: ColumnLayout): boolean {
   return false;
 }
 
-export function moveColumn(layout: ColumnLayout, key: ColumnKey, dir: -1 | 1): ColumnLayout {
-  if (key === 'name' || layout.hidden.includes(key)) return layout;
-  const shownSlots: number[] = [];
-  layout.order.forEach((k, i) => {
-    if (!layout.hidden.includes(k)) shownSlots.push(i);
-  });
+// Breakpoints can hide more columns than the user's checklist. Swap just the
+// two rendered neighbours, keeping every other column in its original slot.
+export function moveColumn(
+  layout: ColumnLayout,
+  key: ColumnKey,
+  dir: -1 | 1,
+  shown: readonly ColumnKey[] = visibleColumns(layout),
+): ColumnLayout {
+  const pos = shown.indexOf(key);
+  const other = shown[pos + dir];
+  if (pos < 1 || !other || other === 'name') return layout;
   const at = layout.order.indexOf(key);
-  const pos = shownSlots.indexOf(at);
-  const target = shownSlots[pos + dir];
-  if (pos < 0 || target === undefined) return layout;
+  const target = layout.order.indexOf(other);
+  if (at < 0 || target < 0 || layout.hidden.includes(key) || layout.hidden.includes(other)) return layout;
   const order = [...layout.order];
   order[at] = order[target]!;
   order[target] = key;

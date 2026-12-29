@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { rowOf } from './app/dom';
 import { focusOnMenu, focusOnSelection } from './app/rowFocus';
 import { Toolbar } from './app/Toolbar';
@@ -22,10 +22,9 @@ import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar, type ToolId } from './components/Sidebar';
 import { ThrottleDialog } from './components/ThrottleDialog';
 import { ColumnMenu, type ColumnMenuActions } from './components/ColumnMenu';
-import { fitColumn } from './components/fitColumn';
+import { fitColumn, renderedColumns } from './components/fitColumn';
 import { TorrentMenu } from './components/TorrentMenu';
 import type { ColumnKey } from './columnWidths';
-import { visibleColumns } from './columnLayout';
 import { TorrentTable } from './components/TorrentTable';
 import { useDialogs } from './components/dialogs';
 import { IconAlert, IconRefresh, IconUpload } from './components/icons';
@@ -390,12 +389,18 @@ export function App() {
   const applySort = (next: SortState) => updatePrefs({ sortKey: next.key, sortDir: next.dir });
 
   const { setWidth, resetWidth } = columnLayout;
-  /** Name cannot be set to a width, so its minimum is raised, or dropped when it already shows all. */
+  // The menu closes on resize, but stays open while a checklist change can
+  // switch the table between automatic and custom visibility.
+  const [shown, setShown] = useState<ColumnKey[]>([]);
+  useLayoutEffect(() => {
+    if (!columnMenu) return;
+    const table = document.querySelector<HTMLTableElement>('table.torrents');
+    setShown(table ? renderedColumns(table) : []);
+  }, [columnMenu, columnLayout.layout]);
+
   const fitOne = (table: HTMLTableElement, key: ColumnKey) => {
     const px = fitColumn(table, key);
-    const drawn = table.querySelector('th.col-name')?.getBoundingClientRect().width ?? 0;
-    if (key === 'name' && px <= drawn) resetWidth(key);
-    else setWidth(key, px);
+    if (px !== undefined) setWidth(key, px);
   };
   const columnActions: ColumnMenuActions = {
     sort: (key, dir) => applySort({ key, dir }),
@@ -405,11 +410,11 @@ export function App() {
     },
     fitAll: () => {
       const table = document.querySelector<HTMLTableElement>('table.torrents');
-      if (table) for (const key of visibleColumns(columnLayout.layout)) if (key !== 'name') fitOne(table, key);
+      if (table) for (const key of shown) fitOne(table, key);
     },
     resetWidth,
     resetAllWidths: columnLayout.resetAllWidths,
-    move: columnLayout.moveColumn,
+    move: (key, dir) => columnLayout.moveColumn(key, dir, shown),
     toggle: columnLayout.toggleColumn,
     resetLayout: columnLayout.resetLayout,
   };
@@ -563,6 +568,7 @@ export function App() {
           x={columnMenu.x}
           y={columnMenu.y}
           column={columnMenu.column}
+          shown={shown}
           layout={columnLayout.layout}
           widths={columnLayout.widths}
           actions={columnActions}
