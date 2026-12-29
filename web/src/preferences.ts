@@ -9,7 +9,7 @@
 export const THEMES = ['system', 'light', 'dark', 'retro', 'blackmetal'] as const;
 export type ThemeMode = (typeof THEMES)[number];
 export const SORT_KEYS = [
-  'name', 'size', 'progress', 'status', 'downRate', 'upRate', 'ratio', 'eta', 'peers', 'addedAt', 'label',
+  'name', 'size', 'progress', 'status', 'downRate', 'upRate', 'ratio', 'eta', 'peers', 'seeds', 'priority', 'addedAt', 'label',
 ] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = 'asc' | 'desc';

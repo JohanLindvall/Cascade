@@ -22,9 +22,10 @@ import (
 // Themes are the theme modes the UI knows.
 var Themes = []string{"system", "light", "dark", "retro", "blackmetal"}
 
-// SortKeys are the columns the torrent list can sort by.
+// SortKeys are the columns the torrent list can sort by. Mirrors SORT_KEYS in
+// web/src/preferences.ts: keep the two in step.
 var SortKeys = []string{
-	"name", "size", "progress", "status", "downRate", "upRate", "ratio", "eta", "peers", "addedAt", "label",
+	"name", "size", "progress", "status", "downRate", "upRate", "ratio", "eta", "peers", "seeds", "priority", "addedAt", "label",
 }
 
 const (

@@ -925,8 +925,67 @@ table.torrents thead th {
   text-transform: uppercase;
   color: var(--text-faint);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   user-select: none;
+}
+
+/* A label cut short by a narrow column ends in an ellipsis, with its sort
+   arrow kept inside the label so it is cut with it. */
+table.torrents thead th .col-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The drag handle sits in the header's right padding, over the border the
+   column shares with its neighbour: dragging it moves that border. The th is
+   sticky, so it is the containing block. The line is the only thing drawn; the
+   rest of the 10px is hit area. The last column showing has no neighbour to
+   trade width with, so TorrentTable marks it and its handle goes. */
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+table.torrents thead th[data-last] .col-resizer {
+  display: none;
+}
+
+.col-resizer::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  right: 2px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--border);
+}
+
+.col-resizer:hover::after,
+.col-resizer:focus-visible::after,
+.col-resizer:active::after {
+  background: var(--accent);
+}
+
+.col-resizer:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+  outline-offset: -2px;
+}
+
+/* A fingertip needs a wider target than a pointer does. */
+@media (pointer: coarse) {
+  .col-resizer {
+    width: 14px;
+  }
 }
 
 table.torrents thead th:hover,
@@ -1016,8 +1075,13 @@ th.col-check {
   padding-right: 0;
 }
 
+/* No label to ellipsize and no handle to hold in: the box may overhang. */
+table.torrents thead th.col-check {
+  overflow: visible;
+}
+
 /*
- * Column widths are fixed, not derived from content.
+ * Column widths are fixed, in pixels, and sized to what the column holds.
  *
  * Left to size themselves the columns follow their text, and nearly all of it
  * changes on every poll — an ETA ticking from "2m 54s" to "2m 9s" is one
@@ -1025,39 +1089,110 @@ th.col-check {
  * table steps sideways twice a second. table-layout: fixed takes content out
  * of the calculation entirely.
  *
- * The widths are percentages rather than pixels so they scale down with the
- * window instead of overflowing it; the columns that drop out at each
- * breakpoint give their share back to the ones that remain.
+ * Each default is the widest realistic cell or header of its column plus the
+ * cells' side padding, measured in the dark, retro and black metal themes (the
+ * last two set wider type): "999.9 MiB/s", "12/345", "365d 23h ago", the
+ * longest status pill ("checking 100%"), the progress bar at its 80px floor
+ * beside the percentage. A share of the window did not track that: on a wide
+ * screen Status and Peers were far wider than their text, on a narrow one the
+ * labels were cut off. The custom properties are the one place the numbers
+ * live; a width the user dragged to is set on the table inline by TorrentTable
+ * under the same names, and wins over these.
+ *
+ * Name has no width and takes the rest, down to --col-name-min: the table's
+ * min-width is the check box, that floor and every column that is showing. If
+ * the columns (the user's widths among them) leave less than the floor,
+ * .table-wrap scrolls sideways inside itself and the page does not. A column
+ * that is dropped at a breakpoint (see the responsive section) is multiplied
+ * by 0 in that sum through its --show-* property, and one the user hid or has
+ * not shown by its --on-* (set inline from the layout), so hiding it cannot be
+ * undone by a width set inline.
+ *
+ * The measured width is the minimum. From 1400px of window to 2560px each
+ * default grows linearly to a maximum (clamp(min, a vw + b px, max): the line
+ * through (1400, min) and (2560, max)), so a big screen does not leave Name,
+ * the only column that stretches, with most of the table. The ramp starts above
+ * every breakpoint below, which therefore still hold at the minimums.
  */
 table.torrents {
   table-layout: fixed;
+  --col-size: clamp(90px, 4.310vw + 29.7px, 140px);
+  --col-progress: clamp(160px, 12.069vw - 9px, 300px);
+  --col-status: clamp(150px, 4.310vw + 89.7px, 200px);
+  --col-peers: clamp(68px, 3.621vw + 17.3px, 110px);
+  --col-down: clamp(104px, 5.690vw + 24.3px, 170px);
+  --col-up: clamp(104px, 5.690vw + 24.3px, 170px);
+  --col-ratio: clamp(72px, 3.276vw + 26.1px, 110px);
+  --col-eta: clamp(74px, 3.966vw + 18.5px, 120px);
+  /* Wide enough for the longest relative time ("365d 23h ago"). */
+  --col-added: clamp(118px, 6.207vw + 31.1px, 190px);
+  --col-seeds: clamp(72px, 3.103vw + 28.6px, 108px);
+  --col-priority: clamp(96px, 4.138vw + 38.1px, 144px);
+  --col-name-min: 160px;
+  --show-size: 1;
+  --show-peers: 1;
+  --show-down: 1;
+  --show-up: 1;
+  --show-ratio: 1;
+  --show-eta: 1;
+  --show-added: 1;
+  /* What the layout shows (columnLayout.ts' layoutVars sets these inline from
+     the user's choice): the defaults only stand in until it does. Seeds and
+     Priority are hidden unless shown. Apart from --show-*, which only the
+     breakpoints set, this is what takes a column out of the sum below. */
+  --on-size: 1;
+  --on-progress: 1;
+  --on-status: 1;
+  --on-peers: 1;
+  --on-down: 1;
+  --on-up: 1;
+  --on-ratio: 1;
+  --on-eta: 1;
+  --on-added: 1;
+  --on-seeds: 0;
+  --on-priority: 0;
+  min-width: calc(
+    34px + var(--col-name-min) + var(--col-progress) * var(--on-progress) + var(--col-status) * var(--on-status) +
+      var(--col-size) * var(--show-size) * var(--on-size) + var(--col-peers) * var(--show-peers) * var(--on-peers) +
+      var(--col-seeds) * var(--on-seeds) + var(--col-priority) * var(--on-priority) +
+      var(--col-down) * var(--show-down) * var(--on-down) + var(--col-up) * var(--show-up) * var(--on-up) +
+      var(--col-ratio) * var(--show-ratio) * var(--on-ratio) + var(--col-eta) * var(--show-eta) * var(--on-eta) +
+      var(--col-added) * var(--show-added) * var(--on-added)
+  );
 }
 
 th.col-size {
-  width: 7%;
+  width: var(--col-size);
 }
 th.col-progress {
-  width: 14%;
+  width: var(--col-progress);
 }
 th.col-status {
-  width: 11%;
+  width: var(--col-status);
 }
 th.col-peers {
-  width: 6%;
+  width: var(--col-peers);
 }
-th.col-down,
+th.col-down {
+  width: var(--col-down);
+}
 th.col-up {
-  width: 8.5%;
+  width: var(--col-up);
 }
 th.col-ratio {
-  width: 5%;
+  width: var(--col-ratio);
 }
 th.col-eta {
-  width: 6.5%;
+  width: var(--col-eta);
 }
-/* Wide enough for the longest relative time ("365d 23h ago"). */
 th.col-added {
-  width: 9%;
+  width: var(--col-added);
+}
+th.col-seeds {
+  width: var(--col-seeds);
+}
+th.col-priority {
+  width: var(--col-priority);
 }
 
 /* Fixed columns clip rather than stretch, so nothing may spill out of one. */
@@ -1222,8 +1357,12 @@ table.torrents td {
 }
 
 /* Narrow desktop: the bar alone carries the progress, the percentage is in the
-   detail pane anyway. Keeps the fixed progress column from clipping its bar. */
+   detail pane anyway. The column gives back the percentage's 60px (its 46, the gap
+   and a little more), which the breakpoints in the responsive section count on. */
 @media (max-width: 1000px) {
+  table.torrents {
+    --col-progress: 100px;
+  }
   table.torrents .progress-cell .num {
     display: none;
   }
@@ -2360,33 +2499,74 @@ body {
   display: none;
 }
 
-/* Wide desktop keeps every column; below that they drop by usefulness. */
-@media (max-width: 1280px) {
-  .torrents td.col-added,
-  .torrents th.col-added {
+/* Wide desktop keeps every column; below that they drop by usefulness, each
+   at the viewport width where the table would otherwise leave Name less than
+   its 160px floor: the sidebar (236px, 200px under 1024) + the check box, the
+   floor, the columns still showing and 10px for the pane's scrollbar. A hidden
+   column is taken out of the table's min-width through its --show-* property.
+   Retune these whenever a default width in the table section changes.
+
+   Added goes at 1379 (236 + 204 + the nine columns' 940), Ratio and ETA at
+   1261 (without Added's 118), Peers at 1115 (without those two's 146), Up at
+   1047 (without Peers' 68) and, with the sidebar at 200 and the progress
+   column down to its bar, Size at 847 (Up and the percentage gone) and Down
+   at 757 (Size gone), which leaves Progress and Status down to the 720px
+   compact switch. All of this is for the automatic layout: once the user has
+   changed which columns show (data-custom), every chosen column stays and
+   .table-wrap scrolls instead, so the rules are scoped to :not([data-custom]).
+   Seeds and Priority are hidden by default and are in none of the sums. */
+@media (max-width: 1379px) {
+  table.torrents:not([data-custom]) {
+    --show-added: 0;
+  }
+  .torrents:not([data-custom]) td.col-added,
+  .torrents:not([data-custom]) th.col-added {
+    display: none;
+  }
+}
+
+@media (max-width: 1261px) {
+  table.torrents:not([data-custom]) {
+    --show-ratio: 0;
+    --show-eta: 0;
+  }
+  .torrents:not([data-custom]) td.col-ratio,
+  .torrents:not([data-custom]) th.col-ratio,
+  .torrents:not([data-custom]) td.col-eta,
+  .torrents:not([data-custom]) th.col-eta {
     display: none;
   }
 }
 
 @media (max-width: 1140px) {
-  .torrents td.col-ratio,
-  .torrents th.col-ratio,
-  .torrents td.col-eta,
-  .torrents th.col-eta {
-    display: none;
-  }
   .search .input {
     width: 170px;
+  }
+}
+
+@media (max-width: 1115px) {
+  table.torrents:not([data-custom]) {
+    --show-peers: 0;
+  }
+  .torrents:not([data-custom]) td.col-peers,
+  .torrents:not([data-custom]) th.col-peers {
+    display: none;
+  }
+}
+
+@media (max-width: 1047px) {
+  table.torrents:not([data-custom]) {
+    --show-up: 0;
+  }
+  .torrents:not([data-custom]) td.col-up,
+  .torrents:not([data-custom]) th.col-up {
+    display: none;
   }
 }
 
 @media (max-width: 1024px) {
   :root {
     --sidebar-w: 200px;
-  }
-  .torrents td.col-peers,
-  .torrents th.col-peers {
-    display: none;
   }
   .rate-cluster .spark {
     display: none;
@@ -2396,6 +2576,26 @@ body {
   }
   .level-chip {
     padding: 0 7px;
+  }
+}
+
+@media (max-width: 847px) {
+  table.torrents:not([data-custom]) {
+    --show-size: 0;
+  }
+  .torrents:not([data-custom]) td.col-size,
+  .torrents:not([data-custom]) th.col-size {
+    display: none;
+  }
+}
+
+@media (max-width: 757px) {
+  table.torrents:not([data-custom]) {
+    --show-down: 0;
+  }
+  .torrents:not([data-custom]) td.col-down,
+  .torrents:not([data-custom]) th.col-down {
+    display: none;
   }
 }
 

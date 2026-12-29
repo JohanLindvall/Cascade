@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { rowOf } from './app/dom';
 import { focusOnMenu, focusOnSelection } from './app/rowFocus';
 import { Toolbar } from './app/Toolbar';
 import { useDropToAdd } from './app/useDropToAdd';
 import { useShortcuts } from './app/useShortcuts';
 import { useTorrentActions } from './app/useTorrentActions';
+import { useColumnLayout } from './app/useColumnLayout';
 import { useTrackerHosts } from './app/useTrackerHosts';
 import { useSearch } from './app/useSearch';
 import { AchievementsDialog } from './components/Achievements';
@@ -20,7 +21,10 @@ import { RpcConsole } from './components/RpcConsole';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar, type ToolId } from './components/Sidebar';
 import { ThrottleDialog } from './components/ThrottleDialog';
+import { ColumnMenu, type ColumnMenuActions } from './components/ColumnMenu';
+import { fitColumn, renderedColumns } from './components/fitColumn';
 import { TorrentMenu } from './components/TorrentMenu';
+import type { ColumnKey } from './columnWidths';
 import { TorrentTable } from './components/TorrentTable';
 import { useDialogs } from './components/dialogs';
 import { IconAlert, IconRefresh, IconUpload } from './components/icons';
@@ -49,6 +53,13 @@ import { useStateStream } from './useStateStream';
 
 type Dialog = 'add' | 'settings' | 'throttles' | 'console' | 'log' | 'progress' | null;
 
+interface ColumnMenuState {
+  x: number;
+  y: number;
+  /** The header the menu was opened on; null for the check-box header or empty space. */
+  column: ColumnKey | null;
+}
+
 interface MenuState {
   x: number;
   y: number;
@@ -73,6 +84,7 @@ export function App() {
   const connectionError =
     stream.error ?? (status && !status.connected ? (status.error ?? 'rtorrent is not responding') : null);
   const trackerHosts = useTrackerHosts(torrents);
+  const columnLayout = useColumnLayout();
 
   const [filter, setFilter] = useState<Filter>({ kind: 'status', value: 'all' });
   const [search, setSearch] = useState('');
@@ -80,6 +92,7 @@ export function App() {
   const [focused, setFocused] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [columnMenu, setColumnMenu] = useState<ColumnMenuState | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [celebration, setCelebration] = useState(0);
   const [burst, setBurst] = useState<Burst | null>(null);
@@ -303,10 +316,17 @@ export function App() {
       const compactNow = compactRef.current;
       setSelection((current) => (current.selected.has(hash) ? current : selectOnly(hash)));
       setFocused((current) => focusOnMenu(compactNow, current, hash));
+      setColumnMenu(null);
       setMenu({ x, y, hash });
     },
     [compactRef],
   );
+
+  /** The header's menu; the two menus never show together. */
+  const onColumnMenu = useCallback((column: ColumnKey | null, x: number, y: number) => {
+    setMenu(null);
+    setColumnMenu({ x, y, column });
+  }, []);
 
   // Stable for the same reason as onSelect.
   const onContextMenu = useCallback(
@@ -349,9 +369,12 @@ export function App() {
     // Any modal — the app's own dialogs or a confirm/prompt — takes the keyboard.
     modalOpen: dialog !== null || dialogs.open || (compact && focusedTorrent !== null),
     drawerOpen,
-    menuOpen: menu !== null,
+    menuOpen: menu !== null || columnMenu !== null,
     closeDrawer: () => setDrawerOpen(false),
-    closeMenu: () => setMenu(null),
+    closeMenu: () => {
+      setMenu(null);
+      setColumnMenu(null);
+    },
     clearSelection,
     remove: (deleteData) => void actions.remove(deleteData),
     move,
@@ -364,6 +387,37 @@ export function App() {
   /* ------------------------------- render ------------------------------ */
 
   const applySort = (next: SortState) => updatePrefs({ sortKey: next.key, sortDir: next.dir });
+
+  const { setWidth, resetWidth } = columnLayout;
+  // The menu closes on resize, but stays open while a checklist change can
+  // switch the table between automatic and custom visibility.
+  const [shown, setShown] = useState<ColumnKey[]>([]);
+  useLayoutEffect(() => {
+    if (!columnMenu) return;
+    const table = document.querySelector<HTMLTableElement>('table.torrents');
+    setShown(table ? renderedColumns(table) : []);
+  }, [columnMenu, columnLayout.layout]);
+
+  const fitOne = (table: HTMLTableElement, key: ColumnKey) => {
+    const px = fitColumn(table, key);
+    if (px !== undefined) setWidth(key, px);
+  };
+  const columnActions: ColumnMenuActions = {
+    sort: (key, dir) => applySort({ key, dir }),
+    fit: (key) => {
+      const table = document.querySelector<HTMLTableElement>('table.torrents');
+      if (table) fitOne(table, key);
+    },
+    fitAll: () => {
+      const table = document.querySelector<HTMLTableElement>('table.torrents');
+      if (table) for (const key of shown) fitOne(table, key);
+    },
+    resetWidth,
+    resetAllWidths: columnLayout.resetAllWidths,
+    move: (key, dir) => columnLayout.moveColumn(key, dir, shown),
+    toggle: columnLayout.toggleColumn,
+    resetLayout: columnLayout.resetLayout,
+  };
 
   /** A header click: flip the direction on the sorted column, open another with its default. */
   const onSort = (key: SortKey) =>
@@ -461,6 +515,11 @@ export function App() {
           onSelect={onSelect}
           onSelectAll={onSelectAll}
           onContextMenu={onContextMenu}
+          widths={columnLayout.widths}
+          layout={columnLayout.layout}
+          onResizeColumn={setWidth}
+          onResetColumn={resetWidth}
+          onColumnMenu={onColumnMenu}
           empty={
             !loaded
               ? { title: 'Loading torrents…' }
@@ -501,6 +560,19 @@ export function App() {
           }}
           actions={actions.menu}
           onClose={() => setMenu(null)}
+        />
+      )}
+
+      {columnMenu && (
+        <ColumnMenu
+          x={columnMenu.x}
+          y={columnMenu.y}
+          column={columnMenu.column}
+          shown={shown}
+          layout={columnLayout.layout}
+          widths={columnLayout.widths}
+          actions={columnActions}
+          onClose={() => setColumnMenu(null)}
         />
       )}
 

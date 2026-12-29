@@ -79,6 +79,8 @@ function sortValue(torrent: Torrent, key: SortKey, ranks: Map<string, number>): 
       return STATUS_RANK[torrent.status];
     case 'peers':
       return torrent.peersConnected;
+    case 'seeds':
+      return torrent.peersComplete;
     case 'eta':
       return torrent.eta === null ? Number.MAX_SAFE_INTEGER : torrent.eta;
     default:
