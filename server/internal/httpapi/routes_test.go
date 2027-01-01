@@ -50,6 +50,9 @@ func (s *stubService) TrackerHosts(_ context.Context, hashes []string) (map[stri
 	}
 	return hosts, s.record("trackerHosts", hashes)
 }
+func (s *stubService) AllTrackerHosts(context.Context) (map[string]string, error) {
+	return map[string]string{hash: "every.example"}, s.record("allTrackerHosts")
+}
 func (s *stubService) SetTorrentThrottle(_ context.Context, hash, name string) error {
 	return s.record("setTorrentThrottle", hash, name)
 }
@@ -133,6 +136,10 @@ func TestReadsReachTheServiceAndAnswerJSON(t *testing.T) {
 		{"/api/torrents/" + hash + "/trackers", "trackers", []any{hash}, `[]`},
 		{"/api/trackers?hashes=" + hash + ",junk," + strings.ToLower(hash) + "," + other, "trackerHosts",
 			[]any{[]string{hash, other}}, `"` + hash + `":"tracker.example"`},
+		{"/api/trackers", "allTrackerHosts", nil, `{"` + hash + `":"every.example"}`},
+		// A list that names no torrent is not the absence of one.
+		{"/api/trackers?hashes=", "trackerHosts", []any{[]string{}}, `{}`},
+		{"/api/trackers?hashes=junk", "trackerHosts", []any{[]string{}}, `{}`},
 		{"/api/settings", "settings", nil, `{"pex":true}`},
 		{"/api/throttles", "throttleRates", nil, `"groups":[],"rates":{"slow":{"up":1,"down":2}}`},
 		{"/api/log", "log", []any{300}, `{"lines":["a line"]}`},

@@ -461,6 +461,10 @@ export class DemoServer {
     this.on('GET torrents/{hash}/trackers', (call) => session.trackers(call.hash()));
     this.on('GET trackers', (call) => {
       const hosts: Record<string, string> = {};
+      if (!call.request.query.has('hashes')) {
+        for (const { hash } of session.list()) hosts[hash] = session.trackerHost(hash);
+        return hosts;
+      }
       for (const hash of (call.query('hashes') ?? '').split(',')) {
         const upper = hash.toUpperCase();
         if (HASH.test(upper) && !Object.hasOwn(hosts, upper)) hosts[upper] = session.trackerHost(upper);

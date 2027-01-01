@@ -131,26 +131,14 @@ function json<T>(path: string, method: string, body?: unknown): Promise<T> {
   });
 }
 
-/** Keep the query string bounded no matter how many torrents are loaded. */
-const TRACKER_CHUNK = 80;
-
 export const api = {
   search: (query: string, signal?: AbortSignal) =>
     request<SearchResult>(`search?${new URLSearchParams({ q: query })}`, { signal }),
   files: (hash: string) => request<TorrentFile[]>(`torrents/${hash}/files`),
   peers: (hash: string) => request<Peer[]>(`torrents/${hash}/peers`),
   trackers: (hash: string) => request<Tracker[]>(`torrents/${hash}/trackers`),
-  trackerHosts: async (hashes: string[]) => {
-    const map: Record<string, string> = {};
-    for (let i = 0; i < hashes.length; i += TRACKER_CHUNK) {
-      const chunk = hashes.slice(i, i + TRACKER_CHUNK);
-      Object.assign(
-        map,
-        await request<Record<string, string>>(`trackers?hashes=${chunk.join(',')}`),
-      );
-    }
-    return map;
-  },
+  /** Every torrent's main tracker. Naming them would make a URL too long for some proxies. */
+  trackerHosts: () => request<Record<string, string>>('trackers'),
 
   upload: (form: FormData) =>
     request<UploadResult>('torrents/upload', {

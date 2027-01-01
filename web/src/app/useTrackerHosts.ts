@@ -15,8 +15,7 @@ export function useTrackerHosts(torrents: Torrent[]): Record<string, string> {
   );
   const load = useCallback(async (isCurrent: () => boolean) => {
     if (key === fetched.current) return;
-    const hashes = key ? key.split(',').map((entry) => entry.split(':')[0]) : [];
-    const next = hashes.length ? await api.trackerHosts(hashes) : {};
+    const next = key ? await api.trackerHosts() : {};
     if (!isCurrent()) return;
     fetched.current = key;
     setHosts(next);
