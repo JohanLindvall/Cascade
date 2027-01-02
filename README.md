@@ -66,7 +66,7 @@ Dropping a torrent on the main window starts it immediately.
 
 ### Choosing the rtorrent version
 
-The image includes **rtorrent 0.16.32, compiled from source**. See the
+The image includes **rtorrent 0.16.33, compiled from source**. See the
 [build guide](docs/install.md#choosing-the-rtorrent-version) to select a different release
 or check [which version trackers see](docs/install.md#the-version-presented-to-trackers).
 
