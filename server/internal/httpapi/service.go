@@ -28,6 +28,7 @@ type Service interface {
 	Peers(ctx context.Context, hash string) ([]contracts.Peer, error)
 	Trackers(ctx context.Context, hash string) ([]contracts.Tracker, error)
 	TrackerHosts(ctx context.Context, hashes []string) (map[string]string, error)
+	AllTrackerHosts(ctx context.Context) (map[string]string, error)
 
 	AddTorrentFile(ctx context.Context, data []byte, options contracts.LoadOptions) error
 	AddTorrentURL(ctx context.Context, url string, options contracts.LoadOptions) error

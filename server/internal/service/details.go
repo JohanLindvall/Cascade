@@ -4,6 +4,8 @@ package service
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/JohanLindvall/Cascade/server/internal/contracts"
 	"github.com/JohanLindvall/Cascade/server/internal/rtorrent"
@@ -58,6 +60,22 @@ func (s *Service) Trackers(ctx context.Context, hash string) ([]contracts.Tracke
 	return trackers, nil
 }
 
+// trackerHostBatch is how many torrents one request to rtorrent asks about: it
+// answers nothing else meanwhile, so a large session is read in steps.
+const trackerHostBatch = 80
+
+// AllTrackerHosts is TrackerHosts for every torrent in the session.
+func (s *Service) AllTrackerHosts(ctx context.Context) (map[string]string, error) {
+	if err := s.caps.Ensure(ctx); err != nil {
+		return nil, err
+	}
+	session, err := s.sessionHashes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.TrackerHosts(ctx, slices.Collect(maps.Keys(session)))
+}
+
 // TrackerHosts is the primary tracker host per torrent, used for the sidebar
 // grouping.
 func (s *Service) TrackerHosts(ctx context.Context, hashes []string) (map[string]string, error) {
@@ -65,31 +83,34 @@ func (s *Service) TrackerHosts(ctx context.Context, hashes []string) (map[string
 		return nil, err
 	}
 	hosts := make(map[string]string, len(hashes))
-	if len(hashes) == 0 {
-		return hosts, nil
-	}
-	calls := make([]rtorrent.Call, len(hashes))
-	for i, hash := range hashes {
-		calls[i] = call("t.multicall", hash, "", "t.url=")
-	}
-	results, err := s.client.MulticallSettled(ctx, calls)
-	if err != nil {
-		return nil, err
-	}
-	for i, hash := range hashes {
-		rows, ok := results[i].Value.([]any)
-		if results[i].Err != nil || !ok || len(rows) == 0 {
-			hosts[hash] = "unknown"
-			continue
+	for batch := range slices.Chunk(hashes, trackerHostBatch) {
+		calls := make([]rtorrent.Call, len(batch))
+		for i, hash := range batch {
+			calls[i] = call("t.multicall", hash, "", "t.url=")
 		}
-		url := rtorrent.Text(rows[0])
-		if first, isRow := rows[0].([]any); isRow {
-			url = ""
-			if len(first) > 0 {
-				url = rtorrent.Text(first[0])
-			}
+		results, err := s.client.MulticallSettled(ctx, calls)
+		if err != nil {
+			return nil, err
 		}
-		hosts[hash] = rtorrent.TrackerHost(url)
+		for i, hash := range batch {
+			hosts[hash] = trackerHostOf(results[i])
+		}
 	}
 	return hosts, nil
+}
+
+// trackerHostOf is the host of the first tracker in a t.multicall answer.
+func trackerHostOf(result rtorrent.Result) string {
+	rows, ok := result.Value.([]any)
+	if result.Err != nil || !ok || len(rows) == 0 {
+		return "unknown"
+	}
+	url := rtorrent.Text(rows[0])
+	if first, isRow := rows[0].([]any); isRow {
+		url = ""
+		if len(first) > 0 {
+			url = rtorrent.Text(first[0])
+		}
+	}
+	return rtorrent.TrackerHost(url)
 }

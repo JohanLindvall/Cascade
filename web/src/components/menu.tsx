@@ -140,6 +140,7 @@ export function MenuItem({
   disabled,
   title,
   checked,
+  toggled,
 }: {
   icon?: ReactNode;
   label: ReactNode;
@@ -150,12 +151,15 @@ export function MenuItem({
   title?: string;
   /** One of a set of choices: whether it is the current one. Unset for a plain action. */
   checked?: boolean;
+  /** An on/off switch: whether it is on. Unset for a plain action or a choice. */
+  toggled?: boolean;
 }) {
   const choice = checked !== undefined;
+  const toggle = toggled !== undefined;
   return (
     <button
-      role={choice ? 'menuitemradio' : 'menuitem'}
-      aria-checked={choice ? checked : undefined}
+      role={toggle ? 'menuitemcheckbox' : choice ? 'menuitemradio' : 'menuitem'}
+      aria-checked={toggle ? toggled : choice ? checked : undefined}
       className={danger ? 'danger' : undefined}
       disabled={disabled}
       title={title}
@@ -163,7 +167,7 @@ export function MenuItem({
     >
       <span className="menu-icon">{icon}</span>
       <span className="menu-label">{label}</span>
-      {checked && <IconCheck size={13} className="menu-check" />}
+      {(toggle ? toggled : checked) && <IconCheck size={13} className="menu-check" />}
     </button>
   );
 }

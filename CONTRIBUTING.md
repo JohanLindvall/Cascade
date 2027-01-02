@@ -117,14 +117,28 @@ Keep these paired parts in step:
 
 - Changed routes, contracts or stream behaviour need the same change in `web/src/demo/`.
 - UI preferences are mirrored in Go and `web/src/preferences.ts`.
-- Environment options live in `server/internal/options/options.go`. Regenerate the README's
-  marked regions with `go run . options-docs --write` from `server/`, and update its golden files
-  with `go test ./internal/options -update`. Do not edit those README regions by hand.
+- Environment options live in `server/internal/options/options.go`. Regenerate the marked
+  regions in [docs/README.md](docs/README.md) with `go run . options-docs --write` from
+  `server/`. Update the golden files with `go test ./internal/options -update`. Do not edit the
+  generated regions by hand.
 - Format Go with `gofmt`. Match the surrounding TypeScript and shell style. New source files
   need an `SPDX-License-Identifier: MIT` comment, as described in [AGENTS.md](AGENTS.md).
 
 Keep runtime dependencies small: React and React DOM in the browser, and the existing Go
 dependencies on the server. Explain the need before adding another.
+
+## CI and releases
+
+[CI](.github/workflows/ci.yml) runs the server, web, shell and documentation checks.
+Pull requests also build the Docker image and run the API smoke test. Use **Run workflow**
+with **full-matrix** to check the other supported rtorrent builds. Run `make smoke` locally
+against a disposable container. The smoke test changes settings and adds and removes torrents.
+
+On pushes to `main`, the [release workflow](.github/workflows/release.yml) builds and tests
+the amd64 and arm64 images, publishes the [image tags](docs/install.md#image-tags), then
+tags the commit. The [rtorrent update workflow](.github/workflows/rtorrent-update.yml)
+checks upstream tags daily. Run `make bump-rtorrent` for the same check locally.
+The [Pages workflow](.github/workflows/pages.yml) publishes the demo.
 
 ## Open a pull request
 

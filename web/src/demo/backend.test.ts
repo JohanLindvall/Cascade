@@ -156,6 +156,7 @@ test('a hash rtorrent does not hold: a 502 carrying its fault, or the bulk route
     ok: false, errors: [`${UNKNOWN}: rtorrent fault -503: ${fault}`],
   });
   assert.deepEqual(ok('GET', 'trackers', undefined, `hashes=${UNKNOWN},zz`), { [UNKNOWN]: 'unknown' });
+  assert.deepEqual(ok('GET', 'trackers', undefined, 'hashes='), {});
 });
 
 test('fields are checked before anything changes, and named when refused', () => {

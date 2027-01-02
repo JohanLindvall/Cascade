@@ -70,6 +70,7 @@ COPY server/ server/
 # the entrypoint (the option catalog is checked against both) and the web's
 # copy of the badge table.
 COPY README.md ./
+COPY docs/README.md docs/
 COPY docker/ docker/
 COPY web/src/game-catalog.json web/src/
 

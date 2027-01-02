@@ -10,7 +10,7 @@
 //	cascade log-scopes FILE       the log scopes the UI raised, from the state file
 //	cascade health                whether the running server answers, for HEALTHCHECK
 //	cascade options-docs [--write] [ROOT]
-//	                              check (or rewrite) the README against the option catalog
+//	                              check (or rewrite) docs/README.md against the option catalog
 package main
 
 import (
@@ -234,8 +234,8 @@ func logScopes(file string, stdout io.Writer) {
 	fmt.Fprintln(stdout, strings.Join(scopes, " "))
 }
 
-// optionsDocs keeps the option catalog, the entrypoint and the README in
-// step: it fails on any drift, and with --write regenerates the README's
+// optionsDocs keeps the option catalog, the entrypoint and docs/README.md in
+// step: it fails on any drift, and with --write regenerates its
 // generated regions first.
 func optionsDocs(args []string, stdout, stderr io.Writer) int {
 	write := slices.Contains(args, "--write")
@@ -255,9 +255,9 @@ func optionsDocs(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		if changed {
-			fmt.Fprintln(stdout, "README regenerated")
+			fmt.Fprintln(stdout, "docs/README.md regenerated")
 		} else {
-			fmt.Fprintln(stdout, "README already up to date")
+			fmt.Fprintln(stdout, "docs/README.md already up to date")
 		}
 	}
 	problems, err := options.Check(root)
@@ -272,7 +272,7 @@ func optionsDocs(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
-	fmt.Fprintf(stdout, "%d options documented, catalog and README in step\n", len(options.Options))
+	fmt.Fprintf(stdout, "%d options documented, catalog and docs/README.md in step\n", len(options.Options))
 	return 0
 }
 

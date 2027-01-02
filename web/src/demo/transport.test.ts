@@ -43,6 +43,9 @@ test('the API is answered with real responses that api.ts reads as it reads the 
   assert.ok((await api.files(hash)).length > 0);
   assert.equal((await api.trackers(hash)).length, state.torrents[0].trackerCount);
   assert.ok(Array.isArray(await api.peers(hash)));
+  const hosts = await api.trackerHosts();
+  assert.deepEqual(Object.keys(hosts).sort(), state.torrents.map((t) => t.hash).sort());
+  assert.equal(hosts[hash], new URL((await api.trackers(hash))[0].url).hostname);
   assert.ok((await api.rpcMethods()).methods.includes('system.listMethods'));
 
   const raw = await fetch(`${API}torrents/${hash}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: '{"priority": 9}' });
