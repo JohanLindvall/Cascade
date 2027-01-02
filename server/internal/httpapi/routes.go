@@ -93,6 +93,11 @@ func (s *Server) routes() *router {
 		return s.svc.Trackers(c.ctx, hash)
 	}))
 	read("GET /api/trackers", func(c *call) (any, error) {
+		// Without a list it is every torrent: hundreds of hashes make a URL a
+		// proxy in front may refuse. A list with none in it still names none.
+		if !c.r.URL.Query().Has("hashes") {
+			return s.svc.AllTrackerHosts(c.ctx)
+		}
 		list, _ := query(c.r, "hashes")
 		return s.svc.TrackerHosts(c.ctx, uniqueHashes(list))
 	})

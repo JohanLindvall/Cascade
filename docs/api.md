@@ -27,7 +27,7 @@ curl -u admin http://localhost:8080/api/state
 | `GET` | `/api/game` | Level, XP and badge progress, each badge with its unit |
 | `GET`/`PATCH` | `/api/prefs` | UI preferences (theme, sort, layout, refresh interval) |
 | `GET` | `/api/torrents/:hash/files` \| `/peers` \| `/trackers` | Per-torrent detail |
-| `GET` | `/api/trackers?hashes=` | The main tracker's host for each of a comma-separated list of hashes |
+| `GET` | `/api/trackers` | Each torrent's main tracker host, by hash; `?hashes=` limits it to a comma-separated list |
 | `POST` | `/api/torrents/upload` | Multipart: repeated `torrents` file fields, `urls`, `start`, `directory`, `label` |
 | `POST` | `/api/torrents/url` | Add one magnet/URL as JSON |
 | `POST` | `/api/torrents/:hash/action/:action` | `start`, `stop`, `pause`, `resume`, `recheck`, `recheck-restart`, `announce` |

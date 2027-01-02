@@ -3,9 +3,11 @@
 package service
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -194,6 +196,49 @@ func TestTrackerHostsNameEachTorrentsFirstTracker(t *testing.T) {
 	if hosts, err := s.TrackerHosts(ctx, nil); err != nil || len(hosts) != 0 {
 		t.Fatalf("nothing asked: %v %v", hosts, err)
 	}
+}
+
+func TestAllTrackerHostsReadsTheWholeSessionInBatches(t *testing.T) {
+	const torrents = 2*trackerHostBatch + 1
+	var rows []any
+	for i := range torrents {
+		rows = append(rows, []any{fmt.Sprintf("%040X", i)})
+	}
+	client := backend("t.multicall").Answer("d.multicall2", rows).Answer("t.multicall", func(p []any) any {
+		return []any{[]any{"https://" + strings.ToLower(p[0].(string)[30:]) + ".example/announce"}}
+	})
+	batches := &batchSizes{FakeClient: client}
+	base := newService(t, client, nil)
+	hosts, err := New(base.cfg, base.store, batches).AllTrackerHosts(ctx)
+	if err != nil || len(hosts) != torrents {
+		t.Fatalf("%d hosts, %v", len(hosts), err)
+	}
+	for hash, host := range hosts {
+		if host != strings.ToLower(hash[30:])+".example" {
+			t.Fatalf("%s is given %s", hash, host)
+		}
+	}
+	if want := []int{trackerHostBatch, trackerHostBatch, 1}; !reflect.DeepEqual(batches.sizes, want) {
+		t.Fatalf("batches of %v, want %v", batches.sizes, want)
+	}
+
+	empty := newService(t, backend("t.multicall").Answer("d.multicall2", []any{}), nil)
+	if hosts, err := empty.AllTrackerHosts(ctx); err != nil || hosts == nil || len(hosts) != 0 {
+		t.Fatalf("an empty session: %v %v", hosts, err)
+	}
+}
+
+// batchSizes notes how many torrents each tracker request asked about.
+type batchSizes struct {
+	*rtorrenttest.FakeClient
+	sizes []int
+}
+
+func (c *batchSizes) MulticallSettled(ctx context.Context, calls []rtorrent.Call) ([]rtorrent.Result, error) {
+	if len(calls) > 0 && calls[0].Method == "t.multicall" {
+		c.sizes = append(c.sizes, len(calls))
+	}
+	return c.FakeClient.MulticallSettled(ctx, calls)
 }
 
 func TestStatusCountsTheListItReads(t *testing.T) {
